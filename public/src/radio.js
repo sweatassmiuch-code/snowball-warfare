@@ -5,8 +5,8 @@
 // Kevin MacLeod tracks: CC BY 4.0. Band tracks: public domain (US military
 // bands, released as public-domain recordings).
 export const RADIO_TRACKS = [
-  { title: 'Deck the Halls', artist: 'The United States Air Force Band', file: '../assets/music/radio/deck-the-halls.mp3' },
   { title: 'Jingle Bells', artist: 'Kevin MacLeod', file: '../assets/music/radio/jingle-bells.mp3' },
+  { title: 'Deck the Halls', artist: 'The United States Air Force Band', file: '../assets/music/radio/deck-the-halls.mp3' },
   { title: 'Angels We Have Heard on High', artist: 'Kevin MacLeod', file: '../assets/music/radio/angels-we-have-heard.mp3' },
   { title: 'Dance of the Sugar Plum Fairy', artist: 'Kevin MacLeod', file: '../assets/music/radio/sugar-plum-fairy.mp3' },
   { title: 'We Wish You a Merry Christmas', artist: 'The United States Navy Band', file: '../assets/music/radio/we-wish-you-a-merry-christmas.mp3' },

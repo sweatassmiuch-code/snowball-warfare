@@ -8,7 +8,7 @@ import { createEffects } from './fx.js';
 import { createAudio } from './audio.js';
 import { createRadio } from './radio.js';
 import { createCharacter, makeNameTag, createViewModel, characterColor, createLockerItem, LOOK_PALETTES } from './character.js';
-import { hostGame, joinGame } from './net.js';
+import { hostGame } from './net.js';
 
 // ---------------------------------------------------------------------------
 // DOM
@@ -74,31 +74,33 @@ window.addEventListener('keydown', tryHandheldFullscreen);
 if (handheld) goImmersive();
 const ui = {
   hud: $('hud'), menu: $('menu'), loading: $('loading'), loadingText: $('loadingText'),
-  hostBtn: $('hostBtn'), joinBtn: $('joinBtn'), joinCode: $('joinCode'),
+  hostBtn: $('hostBtn'),
   qualitySel: $('qualitySel'), botsSel: $('botsSel'), sensRange: $('sensRange'), volRange: $('volRange'),
   sensVal: $('sensVal'), volVal: $('volVal'), menuStatus: $('menuStatus'),
-  roomCode: $('roomCode'), pauseCode: $('pauseCode'), onlineCount: $('onlineCount'), pingVal: $('pingVal'),
+  onlineCount: $('onlineCount'), pingVal: $('pingVal'),
   killfeed: $('killfeed'), chargeRing: $('chargeRing'), chargeArc: $('chargeArc'), chargeWrap: $('chargeWrap'),
   chargeLabel: $('chargeLabel'), hitmarker: $('hitmarker'), scoreboard: $('scoreboard'), scoreRows: $('scoreRows'),
   pause: $('pause'), resumeBtn: $('resumeBtn'), leaveBtn: $('leaveBtn'), death: $('death'),
   deathKiller: $('deathKiller'), respawnBar: $('respawnBar'), respawnText: $('respawnText'),
   matchBanner: $('matchBanner'), matchText: $('matchText'), matchSub: $('matchSub'),
-  muteBtn: $('muteBtn'), menuBtn: $('menuBtn'), toast: $('toast'), copyCode: $('copyCode'),
-  roomChip: $('roomChip'), staminaFill: $('staminaFill'), staminaWrap: $('staminaWrap'),
+  muteBtn: $('muteBtn'), menuBtn: $('menuBtn'), toast: $('toast'),
+  staminaFill: $('staminaFill'), staminaWrap: $('staminaWrap'),
   perfChip: $('perfChip'), fpsVal: $('fpsVal'), fpsScale: $('fpsScale'),
-  preview: $('preview'), lookSummary: $('lookSummary'), lookDots: $('lookDots'),
+  preview: $('preview'), playerLabel: $('playerLabel'), lookSummary: $('lookSummary'), lookDots: $('lookDots'),
   customizeBtn: $('customizeBtn'), customize: $('customize'), customizeClose: $('customizeClose'),
   lockerMain: $('lockerMain'), lockerDetail: $('lockerDetail'), lockerGrid: $('lockerGrid'),
   lockerDetailTitle: $('lockerDetailTitle'), lockerDetailBody: $('lockerDetailBody'),
   lockerBack: $('lockerBack'), lockerSpinL: $('lockerSpinL'), lockerSpinR: $('lockerSpinR'),
   fpsToggle: $('fpsToggle'), optionsBtn: $('optionsBtn'),
   optionsPanel: $('optionsPanel'), optionsClose: $('optionsClose'),
-  eventPlay: $('eventPlay'), joinToggle: $('joinToggle'), joinPanel: $('joinPanel'),
+  eventPlay: $('eventPlay'), soloCount: $('soloCount'),
+  parks: $('parks'), parksBack: $('parksBack'), parkPins: $('parkPins'), parkRide: $('parkRide'),
+  parkPickName: $('parkPickName'), parkPickCount: $('parkPickCount'),
+  parkSoloCount: $('parkSoloCount'), parkRideMap: $('parkRideMap'),
   infoPanel: $('infoPanel'), infoClose: $('infoClose'), fullscreenBtn: $('fullscreenBtn'),
   friendsPanel: $('friendsPanel'), friendsClose: $('friendsClose'), friendsBadge: $('friendsBadge'),
   friendForm: $('friendForm'), friendName: $('friendName'), friendsList: $('friendsList'),
-  friendsEmpty: $('friendsEmpty'), friendsInvite: $('friendsInvite'), friendsRoomHint: $('friendsRoomHint'),
-  friendsCode: $('friendsCode'), friendsJoin: $('friendsJoin'), friendsOwner: $('friendsOwner'),
+  friendsEmpty: $('friendsEmpty'), friendsInvite: $('friendsInvite'), friendsOwner: $('friendsOwner'),
   profileBtn: $('profileBtn'), profileAvatar: $('profileAvatar'), profileInitial: $('profileInitial'),
   profileName: $('profileName'), profileSub: $('profileSub'),
   accountPanel: $('accountPanel'), accountClose: $('accountClose'), accountTitle: $('accountTitle'),
@@ -116,7 +118,7 @@ const ui = {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
-const defaults = { name: '', guestName: '', sens: 1, vol: 0.8, quality: 'high', bots: 3, showFps: false, lookVersion: 2, friends: [], look: { j: 0, s: 0, k: 0, h: 0, b: 0, g: 0, p: 0 } };
+const defaults = { name: '', guestName: '', park: 'yard', sens: 1, vol: 0.8, quality: 'high', bots: 3, showFps: false, lookVersion: 2, friends: [], look: { j: 0, s: 0, k: 0, h: 0, b: 0, g: 0, p: 0 } };
 let settings = { ...defaults };
 try {
   settings = { ...defaults, ...JSON.parse(localStorage.getItem('sbw.settings') || '{}') };
@@ -488,20 +490,6 @@ function nameOf(id) {
   return G.roster.get(id)?.name || 'Player';
 }
 
-function setRoomCode(code) {
-  ui.roomCode.textContent = code || '-----';
-  ui.pauseCode.textContent = code || '-----';
-}
-
-function copyCode() {
-  const code = ui.roomCode.textContent;
-  if (!code || code === '-----') return;
-  navigator.clipboard?.writeText(code).then(() => {
-    showToast('Room code copied: ' + code);
-    audio.ui();
-  }).catch(() => showToast('Code: ' + code));
-}
-
 function showHitmarker(kill) {
   ui.hitmarker.classList.remove('show');
   void ui.hitmarker.offsetWidth;
@@ -591,8 +579,6 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyN') radio.next();
 }, true);
 
-ui.roomChip.addEventListener('click', copyCode);
-ui.copyCode.addEventListener('click', copyCode);
 ui.menuBtn.addEventListener('click', () => {
   if (document.pointerLockElement) document.exitPointerLock();
   else openPause();
@@ -609,7 +595,6 @@ function setLoading(on, text = 'Connecting…') {
   ui.loading.classList.toggle('hidden', !on);
   ui.loadingText.textContent = text;
   ui.hostBtn.disabled = on;
-  ui.joinBtn.disabled = on;
 }
 
 
@@ -1287,6 +1272,7 @@ function signedIn() {
   if (!user) return;
   settings.name = user.username;
   saveSettings();
+  if (ui.playerLabel) ui.playerLabel.textContent = user.username;
   if (ui.signInPass) ui.signInPass.value = '';
   if (ui.signUpPass) ui.signUpPass.value = '';
   renderAccount();
@@ -1303,12 +1289,13 @@ function signOutAccount() {
   ui.friendsPanel?.classList.add('hidden');
   setAuthMode('in');
   renderFriends();
+  if (ui.playerLabel) ui.playerLabel.textContent = playerName();
   showToast('Signed out');
 }
 
 // ---------------------------------------------------------------------------
 // Friends: a squad list tied to the signed in account. There is no presence
-// server, so the tab stores names, copies an invite and joins a room by code.
+// server, so the tab stores names and copies an invite link.
 // ---------------------------------------------------------------------------
 function friendNames() {
   const user = currentUser();
@@ -1322,24 +1309,12 @@ function saveFriendNames(next) {
   return true;
 }
 
-function roomCodeNow() {
-  const code = (ui.roomCode?.textContent || '').trim();
-  return code && code !== '-----' ? code : '';
-}
-
-function updateFriendsInvite() {
-  const code = roomCodeNow();
-  if (ui.friendsRoomHint) {
-    ui.friendsRoomHint.textContent = code
-      ? 'Room ' + code + ' is open \u2014 the invite carries it.'
-      : 'Deploy a room, then the invite carries the code.';
-  }
-}
+// The label under the rider follows the account, or Player#### for a guest.
+if (ui.playerLabel) ui.playerLabel.textContent = playerName();
 
 function renderFriends() {
   const names = friendNames();
   if (ui.friendsBadge) ui.friendsBadge.textContent = names.length;
-  updateFriendsInvite();
   if (!ui.friendsList) return;
   ui.friendsList.textContent = '';
   names.forEach((name, i) => {
@@ -1380,10 +1355,8 @@ function renderFriends() {
 }
 
 function inviteText(forName) {
-  const code = roomCodeNow();
   const who = forName ? 'Hey ' + forName + '! ' : '';
-  const base = who + "Come play Snowdown \u2014 one hit, you're out \u00b7 https://snowdown.vercel.app";
-  return code ? base + ' \u00b7 room code ' + code : base;
+  return who + "Come play Snowdown \u2014 one hit, you're out \u00b7 https://snowdown.vercel.app";
 }
 
 function copyText(text) {
@@ -1518,18 +1491,6 @@ ui.friendForm?.addEventListener('submit', (e) => {
   ui.friendName.focus({ preventScroll: true });
 });
 ui.friendsInvite?.addEventListener('click', () => copyInvite(''));
-function joinFromFriends() {
-  const code = (ui.friendsCode.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length < 4) { showToast('Enter a valid room code'); return; }
-  ui.joinCode.value = code;
-  ui.friendsPanel.classList.add('hidden');
-  ui.joinPanel.classList.remove('hidden');
-  ui.joinBtn.click();
-}
-ui.friendsJoin?.addEventListener('click', joinFromFriends);
-ui.friendsCode?.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); joinFromFriends(); }
-});
 
 ui.profileBtn?.addEventListener('click', () => openAccount());
 ui.accountClose?.addEventListener('click', closeAccount);
@@ -1565,11 +1526,7 @@ ui.signUpForm?.addEventListener('submit', async (e) => {
   }
 });
 ui.signOutBtn?.addEventListener('click', signOutAccount);
-ui.joinToggle?.addEventListener('click', () => {
-  ui.joinPanel.classList.toggle('hidden');
-  if (!ui.joinPanel.classList.contains('hidden')) ui.joinCode.focus();
-});
-ui.eventPlay?.addEventListener('click', () => ui.hostBtn.click());
+ui.eventPlay?.addEventListener('click', () => openParks());
 ui.fullscreenBtn?.addEventListener('click', async () => {
   if (document.fullscreenElement) {
     fullscreenOptOut = true;
@@ -1603,6 +1560,7 @@ if (bootUser) {
 }
 renderAccount();
 renderFriends();
+if (ui.playerLabel) ui.playerLabel.textContent = playerName();
 paintLook();
 preview.refresh();
 
@@ -1616,15 +1574,106 @@ if (ui.menu) {
 }
 preview.show();
 
-ui.hostBtn.addEventListener('click', async () => {
+// ---------------------------------------------------------------------------
+// Maps: the choose-your-map screen in front of the mountain. There is no
+// presence server, so the only counts this client can honestly report are the
+// real humans in its own match (solo: just you).
+// ---------------------------------------------------------------------------
+const PARKS = [
+  { id: 'shirakumo', name: 'SHIRAKUMO' },
+  { id: 'apex', name: 'APEX' },
+  { id: 'aspen', name: 'ASPEN PIPE' },
+  { id: 'forest', name: 'FOREST LINE' },
+  { id: 'bigair', name: 'BIG AIR' },
+  { id: 'bellevue', name: 'BELLEVUE' },
+  { id: 'yard', name: 'THE YARD' },
+  { id: 'birk', name: 'BIRK' }
+];
+let park = PARKS[0];
+
+// Real players this client knows about: everyone in its match, or just you
+// while sitting in the menu. No server means no global population to count.
+function livePlayers() {
+  if (!G.session) return 1;
+  return Math.max(1, [...G.roster.values()].filter((r) => !r.bot).length);
+}
+
+function mapPlayers(id) {
+  return G.session && park.id === id ? livePlayers() : 0;
+}
+
+function paintParkCounts() {
+  for (const row of ui.parkPins?.children || []) {
+    const count = row.querySelector('span');
+    if (count) count.textContent = mapPlayers(row.dataset.park) + ' playing solo';
+  }
+  if (ui.parkPickCount) ui.parkPickCount.textContent = String(mapPlayers(park.id));
+  if (ui.parkSoloCount) ui.parkSoloCount.textContent = String(livePlayers());
+}
+
+function renderParks() {
+  if (!ui.parkPins) return;
+  ui.parkPins.textContent = '';
+  for (const p of PARKS) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'map-row';
+    row.dataset.park = p.id;
+    const name = document.createElement('b');
+    name.textContent = p.name;
+    const count = document.createElement('span');
+    count.textContent = mapPlayers(p.id) + ' playing solo';
+    const arrow = document.createElement('i');
+    arrow.textContent = '\u203a';
+    arrow.setAttribute('aria-hidden', 'true');
+    row.append(name, count, arrow);
+    row.addEventListener('click', () => selectPark(p.id));
+    row.addEventListener('dblclick', () => { selectPark(p.id); startRide(); });
+    ui.parkPins.appendChild(row);
+  }
+  paintParkCounts();
+}
+
+function selectPark(id) {
+  park = PARKS.find(p => p.id === id) || park;
+  settings.park = park.id;
+  saveSettings();
+  for (const row of ui.parkPins?.children || []) {
+    row.classList.toggle('is-on', row.dataset.park === park.id);
+  }
+  if (ui.parkPickName) ui.parkPickName.textContent = park.name;
+  if (ui.parkRideMap) ui.parkRideMap.textContent = park.name;
+  paintParkCounts();
+}
+
+function openParks() {
+  audio.init();
+  renderParks();
+  selectPark(settings.park || park.id);
+  ui.parks?.classList.remove('hidden');
+}
+
+function closeParks() {
+  ui.parks?.classList.add('hidden');
+}
+
+ui.hostBtn.addEventListener('click', () => openParks());
+ui.parkRide?.addEventListener('click', () => startRide());
+ui.parksBack?.addEventListener('click', closeParks);
+renderParks();
+selectPark(settings.park || park.id);
+if (ui.soloCount) ui.soloCount.textContent = String(livePlayers());
+
+async function startRide() {
+  closeParks();
   audio.init();
   audio.setVolume(settings.vol);
   if (isTouch) goImmersive();
   const name = playerName();
   settings.name = name;
   saveSettings();
-  setMenuStatus('Creating room…');
-  setLoading(true, 'Creating room…');
+  setMenuStatus('Dropping into ' + park.name + '…');
+  setLoading(true, 'Dropping into ' + park.name + '…');
   try {
     const session = hostGame({
       name,
@@ -1639,76 +1688,24 @@ ui.hostBtn.addEventListener('click', async () => {
       },
       onClosed: () => {}
     });
-    const code = await session.start();
+    await session.start();
     G.session = session;
     G.selfId = 'host';
-    setRoomCode(code);
     ui.hud.classList.remove('hidden');
     ui.menu.classList.add('hidden');
     setLoading(false);
     setMenuStatus('Ready.', 'ok');
     G.mode = 'paused';
     openPause(true);
-    showToast('Room created — share code ' + code);
+    showToast('Map: ' + park.name);
   } catch (err) {
     console.error(err);
     setLoading(false);
-    setMenuStatus(err.message || 'Could not create the room.', 'err');
+    ui.menu.classList.remove('hidden');
+    openParks();
+    setMenuStatus(err.message || 'Could not start the ride.', 'err');
   }
-});
-
-ui.joinBtn.addEventListener('click', async () => {
-  audio.init();
-  audio.setVolume(settings.vol);
-  if (isTouch) goImmersive();
-  const code = (ui.joinCode.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length < 4) {
-    setMenuStatus('Please enter a valid room code.', 'err');
-    return;
-  }
-  const name = playerName();
-  settings.name = name;
-  saveSettings();
-  setMenuStatus('Joining room ' + code + '…');
-  setLoading(true, 'Joining room ' + code + '…');
-  try {
-    const session = joinGame({
-      code,
-      name,
-      look: settings.look,
-      onState: handleState,
-      onEvent: handleEvent,
-      onRoster: handleRoster,
-      onError: (msg) => {
-        setMenuStatus(msg, 'err');
-        showToast(msg);
-      },
-      onClosed: (msg) => {
-        leaveGame(msg);
-      },
-      onReady: (info) => {
-        G.selfId = info.id;
-        setRoomCode(code);
-        ui.hud.classList.remove('hidden');
-        ui.menu.classList.add('hidden');
-        G.mode = 'paused';
-        openPause(true);
-      }
-    });
-    await session.start();
-    G.session = session;
-    setLoading(false);
-    setMenuStatus('Connected.', 'ok');
-  } catch (err) {
-    console.error(err);
-    setLoading(false);
-    setMenuStatus(err.message || 'Connection failed.', 'err');
-  }
-});
-
-ui.joinCode.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') ui.joinBtn.click();
-});
+}
 
 // ---------------------------------------------------------------------------
 // Session handlers
@@ -2104,7 +2101,7 @@ function leaveGame(message = '') {
   ui.respawnBar.style.width = '0%';
   ui.onlineCount.textContent = '1';
   ui.pingVal.textContent = '0';
-  setRoomCode(null);
+  closeParks();
   setMenuStatus(message || 'Ready.', message ? 'err' : '');
 
   // A clean play tab, then the main screen.
@@ -2112,7 +2109,6 @@ function leaveGame(message = '') {
   closeInfo();
   setCustomizer(false);
   ui.optionsPanel?.classList.add('hidden');
-  ui.joinPanel?.classList.add('hidden');
   ui.menu.classList.remove('hidden');
   ui.menu.scrollTop = 0;
   preview.show();
@@ -2207,6 +2203,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (key === 'Escape') {
+    if (!ui.parks?.classList.contains('hidden')) { closeParks(); return; }
     if (G.session && G.mode === 'playing') document.exitPointerLock?.();
     return;
   }
@@ -3035,8 +3032,10 @@ function updateScoreboardVisibility() {
 }
 
 function updateRoomInfo() {
+  if (ui.soloCount) ui.soloCount.textContent = String(livePlayers());
+  paintParkCounts();
   if (!G.session) return;
-  ui.onlineCount.textContent = Math.max(1, [...G.roster.values()].filter(r => !r.bot).length);
+  ui.onlineCount.textContent = livePlayers();
 }
 
 // ---------------------------------------------------------------------------
@@ -3150,8 +3149,8 @@ if (DEBUG) {
     G, camera, world, scene, renderer,
     forceInput: false,
     get session() { return G.session; },
-    startHost: () => ui.hostBtn.click(),
-    startJoin: (code) => { ui.joinCode.value = code; ui.joinBtn.click(); },
+    startHost: () => openParks(),
+    startRide: () => startRide(),
     step: (dt = 1 / 60) => loop(dt),
     get renderScale() { return renderScale; },
     get fps() { return fpsFrames / Math.max(0.001, fpsAccum); }

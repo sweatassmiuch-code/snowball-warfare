@@ -2648,3 +2648,204 @@ body.touch-device.portrait #rotate { display: flex; }
   .c7-profile-av { width: 26px; height: 26px; }
   .c7-profile-av i { font-size: 15px; }
 }
+
+/* =========================================================================
+   PARK LOBBY — radio in the bottom-left corner, mode ticket in the left
+   stack, and a full-screen park picker over a dusk resort map.
+   ========================================================================= */
+
+/* radio: bottom-left corner; in a match it lifts clear of the hint bar */
+#radio {
+  left: 14px; bottom: 14px;
+  transform: none;
+  max-width: min(430px, calc(100vw - 28px));
+}
+body:has(#hud:not(.hidden)) #radio { bottom: 58px; }
+
+/* two columns: card stack left, rider right */
+.c7-layout { grid-template-columns: minmax(230px, 320px) minmax(0, 1fr); }
+.c7-left { justify-content: center; }
+.c7-mode {
+  width: 100%;
+  padding: clamp(12px, 1.8vh, 18px) clamp(14px, 1.4vw, 18px);
+}
+.c7-mode-name { font-size: clamp(34px, 5.2vh, 52px); }
+.c7-mode-meta { color: rgba(255, 226, 186, 0.72); }
+.c7-mode-meta b { color: #fff6e6; }
+.c7-foot { justify-content: flex-end; }
+
+/* map picker: same glass, gold hairlines and brush face as the lobby ------ */
+.parks {
+  position: fixed; inset: 0; z-index: 48;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  background: #0a1a26;
+}
+.parks-bg {
+  position: absolute; inset: 0; z-index: 0;
+  background: url("./assets/map-arena.jpg") center 46% / cover no-repeat;
+  filter: saturate(0.94) brightness(0.9);
+  transform: scale(1.01);
+}
+.parks-veil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(58% 52% at 50% 40%, rgba(255, 226, 186, 0.12), transparent 72%),
+    linear-gradient(90deg, rgba(4, 14, 24, 0.88) 0%, rgba(4, 14, 24, 0.36) 30%, rgba(4, 13, 22, 0.04) 54%, rgba(4, 13, 22, 0.4) 100%),
+    linear-gradient(180deg, rgba(4, 13, 22, 0.84) 0%, rgba(4, 13, 22, 0.12) 24%, rgba(4, 13, 22, 0.06) 60%, rgba(3, 10, 18, 0.9) 100%);
+}
+.parks-head {
+  position: relative; z-index: 5; flex: 0 0 auto;
+  display: flex; align-items: center; gap: clamp(12px, 2vw, 26px);
+  height: clamp(54px, 7.4vh, 68px);
+  padding: 0 clamp(14px, 3vw, 40px);
+  background: linear-gradient(180deg, rgba(6, 19, 29, 0.86), rgba(6, 19, 29, 0.5));
+  border-bottom: 1px solid rgba(255, 216, 163, 0.2);
+  backdrop-filter: blur(12px);
+}
+.parks-back {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 36px; padding: 0 12px;
+  border: 1px solid rgba(255, 216, 163, 0.24); border-radius: 7px;
+  background: rgba(7, 22, 32, 0.52); color: #edf7fa;
+  font-family: var(--body); font-size: 9px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase;
+  cursor: pointer; transition: border-color 0.15s, background 0.15s;
+}
+.parks-back:hover { border-color: var(--gold, #ffd8a3); background: rgba(255, 216, 163, 0.12); }
+.parks-back i { font-style: normal; font-size: 17px; line-height: 1; margin-top: -1px; }
+.parks-head h2 {
+  margin: 0;
+  font-family: "Permanent Marker", var(--menu-display);
+  font-weight: 400; font-size: clamp(23px, 3.8vh, 34px); line-height: 1;
+  letter-spacing: 0.01em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+}
+.parks-me {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;
+  color: rgba(240, 248, 252, 0.78);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+.parks-me i { font-style: normal; font-size: 12px; color: var(--gold, #ffd8a3); }
+
+.parks-layout {
+  position: relative; z-index: 4; flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: minmax(230px, 320px) minmax(0, 1fr);
+  gap: clamp(14px, 2.4vw, 36px);
+  padding: clamp(14px, 2.6vh, 26px) clamp(14px, 3vw, 40px);
+}
+.parks-list {
+  display: flex; flex-direction: column; gap: 8px;
+  min-height: 0; justify-content: center; overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: none;
+}
+.parks-list::-webkit-scrollbar { display: none; }
+.map-row {
+  position: relative; flex: 0 0 auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto;
+  align-items: center; column-gap: 10px;
+  width: 100%; padding: 10px 14px;
+  border-radius: 12px; border: 1px solid rgba(214, 236, 250, 0.16);
+  background: rgba(8, 25, 36, 0.55);
+  color: #fff; text-align: left; cursor: pointer;
+  backdrop-filter: blur(14px) saturate(1.05);
+  box-shadow: 0 14px 32px rgba(2, 10, 17, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.15s, background 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.map-row::before {
+  content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 216, 163, 0.45), transparent);
+}
+.map-row b {
+  grid-column: 1;
+  font-family: "Permanent Marker", var(--menu-display);
+  font-weight: 400; font-size: clamp(16px, 2.3vh, 22px); line-height: 1;
+  letter-spacing: 0.01em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.map-row span {
+  grid-column: 1; margin-top: 3px;
+  font-size: 7.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(201, 226, 236, 0.55);
+}
+.map-row i {
+  grid-column: 2; grid-row: 1 / span 2;
+  font-style: normal; font-size: 20px; line-height: 1;
+  color: rgba(255, 226, 186, 0.5);
+}
+.map-row:hover {
+  border-color: rgba(255, 216, 163, 0.42);
+  background: rgba(9, 29, 41, 0.68);
+  transform: translateY(-1px);
+}
+.map-row.is-on {
+  border-color: rgba(255, 216, 163, 0.75);
+  background: rgba(255, 226, 186, 0.14);
+  box-shadow: 0 18px 40px rgba(2, 10, 17, 0.44), 0 0 26px rgba(255, 214, 160, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.map-row.is-on b { color: #fff6e6; }
+.map-row.is-on i { color: var(--gold, #ffd8a3); }
+
+.parks-stage {
+  position: relative; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.parks-kicker {
+  display: flex; align-items: center; gap: 11px;
+  font-size: 7.5px; font-weight: 800; letter-spacing: 0.42em; text-transform: uppercase;
+  color: rgba(255, 226, 186, 0.75);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+}
+.parks-kicker i { display: block; width: clamp(18px, 3vw, 40px); height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 216, 163, 0.5)); }
+.parks-kicker i:last-child { background: linear-gradient(270deg, transparent, rgba(255, 216, 163, 0.5)); }
+.parks-name {
+  margin-top: clamp(6px, 1.2vh, 14px);
+  font-family: "Permanent Marker", var(--menu-display);
+  font-weight: 400; font-size: clamp(42px, 8.2vh, 88px); line-height: 0.94;
+  letter-spacing: 0.005em; text-transform: uppercase; color: #fff; text-align: center;
+  text-shadow: 0 12px 44px rgba(0, 0, 0, 0.55);
+}
+.parks-live {
+  margin-top: 8px;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase;
+  color: rgba(214, 236, 250, 0.66);
+}
+.parks-live b { font-family: var(--cond); font-size: 17px; color: #fff6e6; }
+.parks-mode {
+  position: absolute; right: 0; bottom: 0;
+  width: min(320px, 100%);
+  padding: clamp(12px, 1.8vh, 18px) clamp(14px, 1.4vw, 18px);
+}
+
+/* small landscape screens: the lobby keeps only its mode ticket ---------- */
+@media (max-width: 900px), (max-height: 560px) {
+  .c7-layout { grid-template-columns: minmax(0, 1fr) minmax(200px, 30vw); }
+  .c7-left { display: flex; justify-content: center; }
+  .c7-left .c7-card { display: none; }
+  .c7-mode { padding: 11px 12px; }
+  .c7-mode-meta { display: flex; font-size: 7px; }
+  .c7-mode-meta b { font-size: 13px; }
+  .c7-foot { display: none; }
+  #radio { left: 10px; bottom: 10px; }
+  body:has(#hud:not(.hidden)) #radio { bottom: 46px; }
+  body:has(#parks:not(.hidden)) #radio { display: none; }
+  .parks-head { height: 48px; padding: 0 12px; gap: 10px; }
+  .parks-head h2 { font-size: 20px; }
+  .parks-back { height: 30px; padding: 0 10px; }
+  .parks-layout { grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); gap: 12px; padding: 10px 12px; }
+  .parks-list { gap: 5px; justify-content: flex-start; }
+  .map-row { padding: 5px 10px; }
+  .map-row b { font-size: 13px; }
+  .map-row span { font-size: 6px; margin-top: 2px; }
+  .parks-kicker, .parks-live { display: none; }
+  .parks-name { font-size: clamp(30px, 7.6vh, 52px); }
+  .parks-mode { width: min(240px, 100%); padding: 10px 12px; }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .c7-layout { grid-template-columns: minmax(0, 1fr) 188px; }
+  .parks-layout { grid-template-columns: minmax(0, 1fr) 180px; }
+  .map-row b { font-size: 12px; }
+  .parks-name { font-size: 26px; }
+}

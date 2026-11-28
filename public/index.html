@@ -13,6 +13,7 @@
 <meta name="description" content="Cartoon multiplayer snowball shooter in a blizzard. One hit and you're out." />
 <meta name="theme-color" content="#102b35" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%84%3C/text%3E%3C/svg%3E" />
+<link rel="preload" as="image" href="./assets/map-arena.jpg" />
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/knewave-400.woff2" crossorigin />
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/dm-sans-var.woff2" crossorigin />
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/anton-400.woff2" crossorigin />
@@ -28,7 +29,6 @@
   <button type="button" class="radio-btn radio-play" id="radioPlay" aria-label="Play" title="Play / pause (P)">&#9654;</button>
   <button type="button" class="radio-btn" id="radioNext" aria-label="Next track" title="Next track (N)">&#9197;</button>
   <div class="radio-meta">
-    <span class="radio-tag">&#10052; WINTER RADIO</span>
     <span class="radio-title" id="radioTitle">&mdash;</span>
     <span class="radio-artist" id="radioArtist">The United States Air Force Band</span>
   </div>
@@ -38,9 +38,6 @@
 <!-- ===================== IN-GAME HUD ===================== -->
 <div id="hud" class="hidden">
   <div id="topbar">
-    <div class="chip room" id="roomChip" title="Click to copy">
-      <span class="label">ROOM</span><b id="roomCode">-----</b>
-    </div>
     <div class="chip"><span class="dot-live"></span><span id="onlineCount">1</span>&nbsp;ONLINE</div>
     <div class="chip" id="pingChip"><span id="pingVal">0</span>&nbsp;ms</div>
     <div class="chip perf hidden" id="perfChip" title="Toggle FPS display with F"><span class="label">FPS</span><b id="fpsVal">–</b><span id="fpsScale" class="tiny">1.00×</span></div>
@@ -128,15 +125,7 @@
   </header>
 
   <div class="c7-layout">
-    <aside class="c7-left" aria-label="Season and updates">
-      <button type="button" class="c7-card c7-card-pass" data-menu-tab="info">
-        <span class="c7-card-tag">MISSION</span>
-        <span class="c7-card-big">1</span>
-        <span class="c7-card-title">HIT</span>
-        <span class="c7-card-bar"><i></i></span>
-        <span class="c7-card-foot">THEN YOU'RE OUT</span>
-      </button>
-
+    <aside class="c7-left" aria-label="Game mode">
       <button type="button" class="c7-card c7-card-news" id="customizeBtn" aria-haspopup="dialog" aria-controls="customize" aria-expanded="false">
         <span class="c7-card-news-art" aria-hidden="true"></span>
         <span class="c7-card-tag c7-card-tag-new">NEW</span>
@@ -154,39 +143,30 @@
         <span class="c7-card-title">SNOWBALL<br />SHOWDOWN</span>
         <span class="c7-card-foot">PLAY NOW <i aria-hidden="true">&#8599;</i></span>
       </button>
+
+      <div class="c7-mode">
+        <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
+        <div class="c7-mode-name">SOLO</div>
+        <div class="c7-mode-meta"><span><b id="soloCount">1</b> PLAYING SOLO</span></div>
+
+        <button type="button" class="c7-deploy" id="hostBtn">
+          <span>DEPLOY SOLO<small>PICK A MAP</small></span>
+          <i aria-hidden="true">&#8599;</i>
+        </button>
+        <div id="menuStatus" class="c7-status">Ready.</div>
+      </div>
     </aside>
 
     <section class="c7-stage" aria-label="Character preview">
       <div class="c7-stage-halo" aria-hidden="true"></div>
       <span class="c7-stage-kicker" aria-hidden="true"><i></i>ONE HIT &middot; YOU'RE OUT<i></i></span>
       <canvas id="preview"></canvas>
-      <div class="c7-player-label">PLAYER</div>
+      <div class="c7-player-label" id="playerLabel">PLAYER</div>
     </section>
 
-    <aside class="c7-right" aria-label="Game mode">
-      <div class="c7-mode">
-        <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
-        <div class="c7-mode-name">SOLO</div>
-        <div class="c7-mode-meta"><span><b>0&ndash;5</b> BOTS</span><span><b>6</b> PLAYERS MAX</span></div>
-
-        <button type="button" class="c7-deploy" id="hostBtn">
-          <span>DEPLOY<small>CREATE ROOM</small></span>
-          <i aria-hidden="true">&#8599;</i>
-        </button>
-        <div id="menuStatus" class="c7-status">Ready.</div>
-
-        <button type="button" class="c7-join-toggle" id="joinToggle">ENTER ROOM CODE <i aria-hidden="true">+</i></button>
-        <div class="c7-join hidden" id="joinPanel">
-          <input id="joinCode" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false" />
-          <button type="button" id="joinBtn">JOIN</button>
-        </div>
-      </div>
-    </aside>
   </div>
 
   <footer class="c7-foot">
-    <span>&copy; 2026 SNOWDOWN</span>
-    <span class="c7-foot-tag">&#10052; WINTER RADIO &middot; SEASON 01</span>
     <span class="c7-foot-hint"><b>ENTER</b> START &middot; <b>ESC</b> PAUSE</span>
   </footer>
 
@@ -249,7 +229,7 @@
       </header>
       <div class="c7-info-grid">
         <div><b>01</b><span>ONE HIT</span><p>If you're hit, you're out. No reloading.</p></div>
-        <div><b>02</b><span>SIX PLAYERS</span><p>One room, up to six players. Go solo against bots or invite friends with a code.</p></div>
+        <div><b>02</b><span>PICK A MAP</span><p>Choose a map, then ride solo against the bots.</p></div>
         <div><b>03</b><span>THROW</span><p>Hold the mouse button or your finger, aim, release. The longer you hold, the harder the throw.</p></div>
       </div>
       <div class="c7-info-keys">
@@ -281,15 +261,9 @@
       <div class="c7-friends-invite">
         <div>
           <b>INVITE</b>
-          <span id="friendsRoomHint">Deploy a room, then the invite carries the code.</span>
+          <span>Send a friend the link to the mountain.</span>
         </div>
         <button type="button" id="friendsInvite">COPY INVITE</button>
-      </div>
-
-      <div class="c7-friends-join">
-        <span>JOIN A FRIEND'S ROOM</span>
-        <input id="friendsCode" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false" />
-        <button type="button" id="friendsJoin">JOIN</button>
       </div>
     </div>
   </div>
@@ -382,6 +356,34 @@
     </div>
   </div>
 
+  <section id="parks" class="parks hidden" role="dialog" aria-modal="true" aria-labelledby="parksTitle">
+    <div class="parks-bg" aria-hidden="true"></div>
+    <div class="parks-veil" aria-hidden="true"></div>
+    <div class="c7-flurry" aria-hidden="true"><i></i><i></i></div>
+    <header class="parks-head">
+      <button type="button" class="parks-back" id="parksBack"><i aria-hidden="true">&#8249;</i> BACK</button>
+      <h2 id="parksTitle">CHOOSE YOUR MAP</h2>
+      <span class="parks-me"><i aria-hidden="true">&#9673;</i> SOLO</span>
+    </header>
+    <div class="parks-layout">
+      <aside class="parks-list" id="parkPins" aria-label="Maps"></aside>
+      <section class="parks-stage">
+        <span class="parks-kicker"><i></i>SELECTED MAP<i></i></span>
+        <div class="parks-name" id="parkPickName">THE YARD</div>
+        <div class="parks-live"><b id="parkPickCount">0</b> PLAYING SOLO</div>
+        <div class="c7-mode parks-mode">
+          <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
+          <div class="c7-mode-name">SOLO</div>
+          <div class="c7-mode-meta"><span><b id="parkSoloCount">1</b> PLAYING SOLO</span></div>
+          <button type="button" class="c7-deploy" id="parkRide">
+            <span>DEPLOY SOLO<small id="parkRideMap">THE YARD</small></span>
+            <i aria-hidden="true">&#8599;</i>
+          </button>
+        </div>
+      </section>
+    </div>
+  </section>
+
   <div id="loading" class="loading hidden">
     <div class="spinner"></div>
     <div id="loadingText">Creating room&hellip;</div>
@@ -409,7 +411,6 @@
     <div class="pause-controls">
       <span><kbd>ESC</kbd> Pause</span><span><kbd>TAB</kbd> Scoreboard</span><span><kbd>M</kbd> Sound</span>
     </div>
-    <div class="pause-room"><span>ROOM CODE</span> <b id="pauseCode">-----</b> <button class="mini" id="copyCode">COPY</button></div>
   </div>
 </div>
 

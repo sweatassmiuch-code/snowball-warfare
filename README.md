@@ -38,17 +38,17 @@ läuft auf jedem Static-Host (Vercel, GitHub Pages, Netlify …).
 
 ---
 
-## Multiplayer
+## Map wählen & Multiplayer
 
-Es gibt keinen dedizierten Server. Der **Host ist autoritativ**:
+Im Menü führt **DEPLOY SOLO** zu **CHOOSE YOUR MAP**: acht Maps. Die angezeigte
+Spielerzahl ist echt – sie zählt die Menschen in deiner Runde, im Solo also
+dich. Eine map-übergreifende Zahl bräuchte einen Server. **DEPLOY SOLO** startet
+die Runde; die Maps sind im Moment noch Kulisse, gefahren wird überall dieselbe
+Schneefläche.
 
-1. Ein Spieler erstellt einen Raum und erhält einen 5-stelligen Code (z. B. `9RYRF`).
-2. Der Host läuft im Browser und simuliert Bewegung, Flugbahnen, Treffer und Punkte.
-3. Gäste verbinden sich über den Code per WebRTC-Datenkanal (PeerJS-Signalisierung).
-4. Der Host schickt 20-mal pro Sekunde Snapshots, Gäste senden Eingaben und Würfe.
-
-Damit funktioniert das Spiel auf Vercel & Co., ohne WebSocket-Server.
-Maximal 8 menschliche Spieler pro Raum, beliebig viele Zuschauer-Bots.
+Eine Lobby-Code-Oberfläche gibt es nicht mehr. Die WebRTC-Technik in
+`public/src/net.js` (autoritativer Host, Snapshots, Gäste-Eingaben) bleibt für
+später im Code, wird vom Menü aber nicht mehr angesprochen.
 
 ---
 
@@ -101,8 +101,8 @@ nichts von einem CDN geladen.
 ```js
 __sbw.G              // Spielzustand
 __sbw.step(1/60)     // einen Frame manuell simulieren
-__sbw.startHost()    // Raum erstellen
-__sbw.startJoin('CODE')
+__sbw.startHost()    // Map-Auswahl öffnen
+__sbw.startRide()    // Runde in der gewählten Map starten
 __capture(900)       // Screenshot als Data-URL
 ```
 
@@ -166,7 +166,8 @@ snowdown/
 - **Game Feel:** Zeitlupen-Freeze beim Aufladen, Ziellinie mit Aufschlagring, FOV-Kick,
   Kamera-Recoil, Landestaub, Fußspuren und Atemwolken.
 - **Sound:** Schritte, Wurf, Einschläge und UI-Töne live per WebAudio synthetisiert;
-  dazu ein kleines Winter-Radio unten im Bild (Play/Pause, Skip) mit zehn Weihnachtsstücken.
+  dazu ein kleines Winter-Radio links unten (Play/Pause, Skip) mit zehn Weihnachtsstücken,
+  „Jingle Bells“ zuerst.
 
 ---
 
@@ -177,7 +178,7 @@ Zehn Weihnachtsstücke aus zwei Quellen: Band-Aufnahmen der
 Stücke von **Kevin MacLeod** ([incompetech.com](https://incompetech.com)) unter
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Sie liegen als `public/assets/music/radio/*.mp3` im Projekt und laufen über das Radio
-unten im Bild: `public/src/radio.js` hält die Playlist und den `<audio>`-Player,
+links unten: `public/src/radio.js` hält die Playlist („Jingle Bells“ zuerst) und den `<audio>`-Player,
 Play/Pause und Skip gehen per Klick oder mit `P` und `N`.
 
 „Deck the Halls“, „We Wish You a Merry Christmas“, „Go Tell It on the Mountain“,
