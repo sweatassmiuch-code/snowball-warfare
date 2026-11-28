@@ -66,6 +66,8 @@
   --orange-dim: rgba(255, 122, 67, 0.16);
   --danger: #ff6f56;
   --ok: #9fe3b4;
+  --team-red: #e0584c;
+  --team-blue: #4f8cff;
   --display: "Knewave", "Barlow Condensed", Impact, sans-serif;
   --cond: "Barlow Condensed", Impact, "Arial Narrow", sans-serif;
   --body: "DM Sans", Arial, sans-serif;
@@ -111,6 +113,91 @@ kbd {
 
 /* ------------------------------------------------------------------ HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+/* teams ---------------------------------------------------------------- */
+.team-hud {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  z-index: 14;
+  display: flex; align-items: center; gap: 7px;
+  padding: 4px 6px;
+  background: rgba(7, 24, 33, 0.62);
+  border: 1px solid rgba(196, 228, 242, 0.16);
+  border-radius: 3px;
+  backdrop-filter: blur(8px);
+  pointer-events: none; white-space: nowrap;
+}
+.team-side {
+  display: flex; align-items: center; gap: 5px;
+  padding: 2px 6px; border: 1px solid transparent; border-radius: 2px;
+  transition: background 0.18s, border-color 0.18s;
+}
+.team-side i { width: 6px; height: 6px; flex: none; background: var(--team-red); box-shadow: 0 0 8px rgba(224, 88, 76, 0.7); }
+.team-side b { font-size: 8px; letter-spacing: 0.18em; color: #ffb2a9; }
+.team-side em { font-family: var(--display); font-style: normal; font-size: 19px; line-height: 0.8; color: #ffd3cc; }
+.team-side.blue i { background: var(--team-blue); box-shadow: 0 0 8px rgba(79, 140, 255, 0.7); }
+.team-side.blue b { color: #a8c6ff; }
+.team-side.blue em { color: #d4e2ff; }
+.team-side.is-mine { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.18); }
+.team-side.is-mine::after { content: 'YOU'; font-size: 6px; font-weight: 700; letter-spacing: 0.14em; color: var(--dim); margin-left: 1px; }
+.team-vs { font-family: var(--cond); font-size: 7px; letter-spacing: 0.18em; color: var(--dim); }
+
+/* whiteout --------------------------------------------------------------- */
+#whiteoutFx {
+  position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center,
+    rgba(255, 255, 255, 0) 30%,
+    rgba(202, 230, 246, 0.2) 58%,
+    rgba(238, 249, 255, 0.72) 100%);
+  transition: opacity 0.35s ease;
+}
+#whiteoutFx.on { opacity: 1; animation: whiteoutPulse 1.1s ease-in-out infinite; }
+@keyframes whiteoutPulse { 50% { opacity: 0.72; } }
+.whiteout-hud {
+  position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+  z-index: 14;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px;
+  background: rgba(7, 24, 33, 0.76);
+  border: 1px solid rgba(196, 228, 242, 0.28);
+  border-radius: 3px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px rgba(2, 10, 15, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.whiteout-hud::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: linear-gradient(90deg, #ff7a43, #ffd0b8);
+  transform: scaleX(var(--chill, 0)); transform-origin: left;
+  transition: transform 0.12s linear;
+}
+.whiteout-hud b {
+  font-family: var(--display);
+  font-size: 19px; line-height: 1; letter-spacing: 0.02em;
+  color: var(--gold);
+}
+.wo-kicker {
+  font-size: 8px; font-weight: 700; letter-spacing: 0.24em;
+  text-transform: uppercase; color: var(--orange);
+}
+.wo-meta {
+  font-size: 8px; font-weight: 600; letter-spacing: 0.14em;
+  text-transform: uppercase; color: rgba(214, 235, 244, 0.66);
+}
+.whiteout-hud.danger {
+  border-color: rgba(255, 122, 67, 0.7);
+  background: rgba(42, 17, 13, 0.82);
+  animation: whiteoutDanger 0.85s ease-in-out infinite;
+}
+.whiteout-hud.danger b { color: #ffbf9c; }
+.whiteout-hud.danger .wo-kicker { color: #ffb28f; }
+@keyframes whiteoutDanger { 50% { box-shadow: 0 0 0 1px rgba(255, 122, 67, 0.3), 0 10px 28px rgba(2, 10, 15, 0.35); } }
+@media (max-width: 900px) {
+  .whiteout-hud { top: 50px; padding: 6px 10px; gap: 7px; }
+  .whiteout-hud b { font-size: 16px; }
+  .wo-meta { font-size: 7px; letter-spacing: 0.1em; }
+}
 
 #topbar {
   position: absolute; top: 18px; left: 20px; right: 20px;
@@ -171,6 +258,8 @@ kbd {
 }
 .feed.out { animation: feedOut 0.3s ease both; }
 .feed b { color: var(--ink); font-weight: 700; }
+.feed b.t-red { color: #ff9c8e; }
+.feed b.t-blue { color: #8cb8ff; }
 .feed .skull { color: var(--orange); font-size: 11px; }
 @keyframes feedIn { from { opacity: 0; transform: translateX(14px); } }
 @keyframes feedOut { to { opacity: 0; transform: translateX(14px); } }
@@ -352,6 +441,23 @@ kbd {
 }
 .score-row .k { color: var(--ink); }
 .score-row .d { color: var(--dim); }
+.score-team {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 7px; padding: 7px 6px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.score-team:first-child { margin-top: 2px; }
+.score-team span {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 8px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
+  color: #ffb2a9;
+}
+.score-team i { width: 8px; height: 8px; flex: none; background: var(--team-red); }
+.score-team b { font-family: var(--display); font-size: 22px; line-height: 0.8; color: #ffd3cc; font-variant-numeric: tabular-nums; }
+.score-team.blue span { color: #a8c6ff; }
+.score-team.blue i { background: var(--team-blue); }
+.score-team.blue b { color: #d4e2ff; }
+.score-team.is-mine { background: linear-gradient(90deg, rgba(255, 255, 255, 0.06), transparent); }
 .bot-tag {
   font-size: 7.5px; font-weight: 700; letter-spacing: 0.16em;
   color: var(--orange); opacity: 0.85;
@@ -1464,6 +1570,11 @@ input[type="range"]::-moz-range-thumb {
 
 @media (max-width: 640px) {
   #topbar { top: 12px; left: 12px; right: 12px; gap: 5px; }
+  .team-hud { top: 9px; gap: 4px; padding: 3px 4px; }
+  .team-side { gap: 3px; padding: 2px 3px; }
+  .team-side b { font-size: 7px; letter-spacing: 0.12em; }
+  .team-side em { font-size: 16px; }
+  .team-side.is-mine::after { display: none; }
   .chip { height: 26px; padding: 0 8px; gap: 6px; font-size: 8px; letter-spacing: 0.12em; }
   .chip b { font-size: 15px; letter-spacing: 0.14em; }
   #pingChip { display: none; }

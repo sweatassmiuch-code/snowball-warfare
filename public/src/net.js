@@ -1,6 +1,7 @@
 // Multiplayer transport: WebRTC data channels via PeerJS, host-authoritative.
 // Works on any static host (Vercel) because only a public signalling service is used.
 import { GameSim } from '../shared/sim.js';
+import { TEAM_WIN_SCORE } from '../shared/world.js';
 
 const PeerCtor = (...args) => new window.Peer(...args);
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -140,7 +141,7 @@ export class HostSession {
           id: conn.peer,
           name,
           players: this.sim.roster(),
-          winScore: 15,
+          winScore: TEAM_WIN_SCORE,
           bots: this.sim.botCount
         });
         conn.send({ t: 'state', ...this.sim.snapshot() });
@@ -154,6 +155,7 @@ export class HostSession {
       if (msg.t === 's') this.sim.setInput(id, msg);
       else if (msg.t === 'throw') this.sim.throwBall(id, msg.seq, msg.o, msg.v);
       else if (msg.t === 'respawn') this.sim.requestRespawn(id);
+      else if (msg.t === 'arm') this.sim.armWhiteout();
       else if (msg.t === 'ping') {
         try { conn.send({ t: 'pong', ts: msg.ts }); } catch {}
       }
@@ -201,6 +203,7 @@ export class HostSession {
   input(msg) { this.sim.setInput('host', msg); }
   throwBall(seq, o, v) { this.sim.throwBall('host', seq, o, v); }
   respawn() { this.sim.requestRespawn('host'); }
+  armWhiteout() { return this.sim.armWhiteout(); }
   ping() { return 0; }
 
   close() {
@@ -328,6 +331,10 @@ export class GuestSession {
 
   respawn() {
     if (this.conn?.open) { try { this.conn.send({ t: 'respawn' }); } catch {} }
+  }
+
+  armWhiteout() {
+    if (this.conn?.open) { try { this.conn.send({ t: 'arm' }); } catch {} }
   }
 
   ping() { return this.pingMs; }

@@ -39,6 +39,11 @@ export const BALL = {
 export const WIND = { x: 0.55, z: -0.34 };
 
 export const WIN_SCORE = 15;
+export const TEAM_WIN_SCORE = 30;
+export const TEAMS = {
+  red: { id: 'red', name: 'RED', color: 0xd0453a, css: '#e0584c', jacket: 1 },
+  blue: { id: 'blue', name: 'BLUE', color: 0x2d5cd8, css: '#4f8cff', jacket: 0 }
+};
 export const RESPAWN_MS = 3200;
 
 // ---------------------------------------------------------------------------

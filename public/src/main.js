@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import {
-  PLAYER, BALL, WORLD, RESPAWN_MS, WIND,
+  PLAYER, BALL, WORLD, RESPAWN_MS, WIND, TEAMS, TEAM_WIN_SCORE,
   terrainHeight, terrainNormal, terrainSlope, resolvePlayerCollision, clampToWorld,
   setActiveMap, activeMapId
 } from '../shared/world.js';
@@ -81,6 +81,9 @@ const ui = {
   qualitySel: $('qualitySel'), botsSel: $('botsSel'), sensRange: $('sensRange'), volRange: $('volRange'),
   sensVal: $('sensVal'), volVal: $('volVal'), menuStatus: $('menuStatus'),
   onlineCount: $('onlineCount'), pingVal: $('pingVal'),
+  teamHud: $('teamHud'), teamRed: $('teamRed'), teamBlue: $('teamBlue'),
+  redScore: $('redScore'), blueScore: $('blueScore'), scoreGoal: $('scoreGoal'),
+  whiteoutHud: $('whiteoutHud'), woKicker: $('woKicker'), woTime: $('woTime'), woMeta: $('woMeta'), whiteoutFx: $('whiteoutFx'),
   killfeed: $('killfeed'), chargeRing: $('chargeRing'), chargeArc: $('chargeArc'), chargeWrap: $('chargeWrap'),
   chargeLabel: $('chargeLabel'), hitmarker: $('hitmarker'), scoreboard: $('scoreboard'), scoreRows: $('scoreRows'),
   pause: $('pause'), resumeBtn: $('resumeBtn'), leaveBtn: $('leaveBtn'), death: $('death'),
@@ -367,12 +370,56 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 const world = createWorld(renderer, settings.quality);
 const scene = world.scene;
 scene.add(camera);
+
+// The whiteout wall: a soft, striped cylinder that chases everyone toward the
+// middle. It fades from a distant warning into a bright closing storm.
+const whiteoutMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: {
+    uOpacity: { value: 0 },
+    uTime: { value: 0 },
+    uColor: { value: new THREE.Color(0xdcefff) }
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform float uOpacity, uTime;
+    uniform vec3 uColor;
+    varying vec2 vUv;
+    void main(){
+      float stripes = 0.52 + 0.48 * sin(vUv.x * 110.0 + uTime * 1.7);
+      float fade = smoothstep(0.0, 0.10, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+      float alpha = uOpacity * fade * (0.30 + 0.70 * stripes);
+      gl_FragColor = vec4(uColor, alpha);
+    }`
+});
+const whiteoutWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true), whiteoutMat);
+whiteoutWall.geometry.translate(0, 0.5, 0);
+whiteoutWall.position.set(0, -20, 0);
+whiteoutWall.scale.set(WORLD.playRadius, 72, WORLD.playRadius);
+whiteoutWall.frustumCulled = false;
+whiteoutWall.visible = false;
+whiteoutWall.renderOrder = 4;
+scene.add(whiteoutWall);
 const effects = createEffects(scene, settings.quality);
 const audio = createAudio();
 
-const viewmodel = createViewModel(settings.look);
+let viewmodel = createViewModel(settings.look);
 camera.add(viewmodel.group);
 viewmodel.setVisible(false);
+
+// The first-person sleeve follows the team colour too. The old group is only
+// detached: its materials are shared with the locker/preview caches.
+function refreshViewmodel(team) {
+  if (!team) return;
+  const next = createViewModel(teamLook(team, settings.look));
+  const wasVisible = viewmodel.group.visible;
+  camera.remove(viewmodel.group);
+  viewmodel = next;
+  camera.add(viewmodel.group);
+  viewmodel.setVisible(wasVisible);
+}
 
 let baseDpr = 1;
 let renderScale = 1;
@@ -437,6 +484,11 @@ const G = {
   fovKick: 0,
   menuT: Math.random() * 20,
   matchEnd: false,
+  selfTeam: null,
+  teamScores: { red: 0, blue: 0 },
+  zone: null,
+  zoneVisR: WORLD.playRadius,
+  chill: 0,
   toastTimer: 0,
   mouseSwayX: 0,
   mouseSwayY: 0,
@@ -484,11 +536,12 @@ function showToast(text) {
   setTimeout(() => { line.remove(); }, 4000);
 }
 
-function addFeed(shooterName, victimName, isMine) {
+function addFeed(shooterName, victimName, isMine, shooterTeam, victimTeam) {
   const el = document.createElement('div');
   el.className = 'feed';
   const shooter = shooterName || 'World';
-  el.innerHTML = `<b>${escapeHtml(shooter)}</b><span class="skull">✦</span><b>${escapeHtml(victimName)}</b>`;
+  const tclass = (t) => (t === 'red' || t === 'blue') ? `t-${t}` : '';
+  el.innerHTML = `<b class="${tclass(shooterTeam)}">${escapeHtml(shooter)}</b><span class="skull">✦</span><b class="${tclass(victimTeam)}">${escapeHtml(victimName)}</b>`;
   if (isMine) el.style.borderRightColor = '#ffd08a';
   ui.killfeed.prepend(el);
   setTimeout(() => { el.classList.add('out'); }, 5000);
@@ -511,9 +564,47 @@ function showHitmarker(kill) {
   ui.hitmarker.classList.add('show');
 }
 
-function pushFeedNames(s, v, mine) {
-  addFeed(s ? nameOf(s) : 'World', nameOf(v), mine);
+function pushFeedNames(s, v, mine, label) {
+  addFeed(s ? nameOf(s) : (label || 'World'), nameOf(v), mine,
+    s ? teamOf(s) : '', v ? teamOf(v) : '');
 }
+
+function teamOf(id) {
+  return G.roster.get(id)?.team || '';
+}
+
+function teamLook(team, look) {
+  if (!TEAMS[team]) return look;
+  return { ...(look || {}), j: TEAMS[team].jacket };
+}
+
+function teamColorIdx(team, id) {
+  return TEAMS[team] ? TEAMS[team].jacket : characterColor(id);
+}
+
+function syncSelfTeam(announce = false) {
+  const info = G.selfId ? G.roster.get(G.selfId) : null;
+  const team = info?.team === 'red' || info?.team === 'blue' ? info.team : null;
+  if (team && team !== G.selfTeam) {
+    G.selfTeam = team;
+    if (announce) showToast('YOU ARE ON ' + TEAMS[team].name + ' TEAM');
+    if (G.session) refreshViewmodel(team);
+  }
+  updateTeamHud();
+}
+
+function updateTeamHud() {
+  if (!ui.teamHud) return;
+  const live = !!G.session && !!G.selfTeam;
+  ui.teamHud.classList.toggle('hidden', !live);
+  if (!live) return;
+  ui.redScore.textContent = String(G.teamScores.red || 0);
+  ui.blueScore.textContent = String(G.teamScores.blue || 0);
+  ui.teamRed.classList.toggle('is-mine', G.selfTeam === 'red');
+  ui.teamBlue.classList.toggle('is-mine', G.selfTeam === 'blue');
+}
+
+if (ui.scoreGoal) ui.scoreGoal.textContent = `FIRST TO ${TEAM_WIN_SCORE} TEAM ELIMINATIONS`;
 
 // ---------------------------------------------------------------------------
 // Menu wiring
@@ -1733,6 +1824,7 @@ async function startRide() {
     await session.start();
     G.session = session;
     G.selfId = 'host';
+    syncSelfTeam(true);
     presence?.setState(park.id, livePlayers());
     ui.hud.classList.remove('hidden');
     ui.menu.classList.add('hidden');
@@ -1758,19 +1850,20 @@ async function startRide() {
 // ---------------------------------------------------------------------------
 function handleRoster(players) {
   G.roster.clear();
-  for (const p of players) G.roster.set(p.id, { name: p.name, bot: p.bot });
+  for (const p of players) G.roster.set(p.id, { name: p.name, bot: p.bot, team: p.team, look: p.look || null });
   if (G.session) presence?.setState(park.id, livePlayers());
-  // refresh existing name tags
+  // refresh existing name tags in their team colour
   for (const [id, r] of G.remotes) {
     const info = G.roster.get(id);
     if (info && r.tag) {
       r.tag.material.map.dispose();
       r.tag.material.dispose();
       r.root.remove(r.tag);
-      r.tag = makeNameTag(info.name, characterColor(id));
+      r.tag = makeNameTag(info.name, teamColorIdx(info.team, id));
       r.root.add(r.tag);
     }
   }
+  syncSelfTeam();
 }
 
 function handleState(snap) {
@@ -1778,6 +1871,15 @@ function handleState(snap) {
   G.scores.clear();
   for (const [id, k, d] of snap.sc || []) G.scores.set(id, { k, d });
   ui.onlineCount.textContent = snap.n ?? 0;
+  if (Array.isArray(snap.ts)) {
+    G.teamScores.red = Math.max(0, Number(snap.ts[0]) || 0);
+    G.teamScores.blue = Math.max(0, Number(snap.ts[1]) || 0);
+  }
+  if (Number.isFinite(snap.zr)) {
+    G.zone = { r: snap.zr, phase: Number(snap.zp) || 0, sec: Math.max(0, Number(snap.zs) || 0) };
+  }
+  syncSelfTeam();
+  updateTeamHud();
 
   const seen = new Set();
   let meEntry = null;
@@ -1806,6 +1908,7 @@ function handleState(snap) {
       G.yaw = meEntry[4];
       G.pitch = meEntry[5];
     }
+    if (Number.isFinite(meEntry[8])) G.chill = meEntry[8];
     if (!dead && G.dead) reviveSelf(meEntry);
     else if (dead && !G.dead) dieSelf(G.killer || 'Unknown');
   }
@@ -1820,12 +1923,12 @@ function updateRemote(id, p) {
   let r = G.remotes.get(id);
   if (!r) {
     const info = G.roster.get(id) || { name: 'Player', bot: false };
-    const ch = createCharacter(characterColor(id), info.look);
-    const tag = makeNameTag(info.name, characterColor(id));
+    const ch = createCharacter(teamColorIdx(info.team, id), teamLook(info.team, info.look));
+    const tag = makeNameTag(info.name, teamColorIdx(info.team, id));
     ch.root.add(tag);
     scene.add(ch.root);
     r = {
-      root: ch.root, ch, tag, buf: [], dead: false, deadFrames: 0,
+      root: ch.root, ch, tag, team: info.team || '', buf: [], dead: false, deadFrames: 0,
       lastPos: new THREE.Vector3(), foot: 0, side: 1, yaw: 0, pitch: 0
     };
     r.lastPos.set(p[1], p[2], p[3]);
@@ -1890,7 +1993,7 @@ function handleEvent(msg) {
   }
 
   if (msg.t === 'kill') {
-    pushFeedNames(msg.s, msg.v, msg.s === G.selfId || msg.v === G.selfId);
+    pushFeedNames(msg.s, msg.v, msg.s === G.selfId || msg.v === G.selfId, msg.sn);
     if (msg.v === G.selfId) {
       G.killer = msg.sn || 'Unknown';
       dieSelf(G.killer);
@@ -1898,9 +2001,6 @@ function handleEvent(msg) {
     if (msg.s === G.selfId) {
       showHitmarker(true);
       audio.killConfirm();
-    }
-    if (msg.k >= 15) {
-      // match end event follows
     }
     updateScoreboardVisibility();
     return;
@@ -1925,8 +2025,16 @@ function handleEvent(msg) {
 
   if (msg.t === 'matchEnd') {
     G.matchEnd = true;
-    ui.matchText.textContent = msg.winner.name + ' WINS';
-    ui.matchSub.textContent = `${msg.score} eliminations · next round in a few seconds`;
+    if (Number.isFinite(msg.red)) G.teamScores.red = Math.max(0, msg.red);
+    if (Number.isFinite(msg.blue)) G.teamScores.blue = Math.max(0, msg.blue);
+    updateTeamHud();
+    if (msg.winner?.team) {
+      ui.matchText.textContent = msg.winner.name + ' WINS';
+      ui.matchSub.textContent = `RED ${G.teamScores.red} — BLUE ${G.teamScores.blue} · first to ${TEAM_WIN_SCORE}`;
+    } else {
+      ui.matchText.textContent = (msg.winner?.name || 'WINNER') + ' WINS';
+      ui.matchSub.textContent = `${msg.score} eliminations · next round in a few seconds`;
+    }
     ui.matchBanner.classList.remove('hidden');
     audio.matchEnd();
     return;
@@ -1935,13 +2043,31 @@ function handleEvent(msg) {
   if (msg.t === 'reset') {
     G.matchEnd = false;
     G.scores.clear();
+    G.teamScores.red = 0;
+    G.teamScores.blue = 0;
+    G.zone = null;
+    G.chill = 0;
+    updateTeamHud();
     ui.matchBanner.classList.add('hidden');
-    showToast('New round — good luck');
+    // A new round starts immediately, so the next whiteout clock starts now.
+    G.session?.armWhiteout?.();
+    showToast('New round — RED vs BLUE');
+    return;
+  }
+
+  if (msg.t === 'whiteout') {
+    showToast('Whiteout inbound — get to the middle');
     return;
   }
 
   if (msg.t === 'join') {
-    G.roster.set(msg.id, { name: msg.name, bot: msg.bot });
+    const prev = G.roster.get(msg.id);
+    G.roster.set(msg.id, {
+      name: msg.name, bot: msg.bot,
+      team: msg.team || prev?.team || null,
+      look: msg.look || prev?.look || null
+    });
+    syncSelfTeam();
     if (!msg.bot && msg.id !== G.selfId) showToast(msg.name + ' joined');
     return;
   }
@@ -2036,8 +2162,10 @@ function openPause(first = false) {
   ui.pause.classList.remove('hidden');
   ui.resumeBtn.textContent = first ? 'START MATCH' : 'RESUME';
   ui.pause.querySelector('h2').textContent = first ? 'READY' : 'PAUSE';
+  const mine = G.selfTeam ? TEAMS[G.selfTeam].name : 'YOUR';
+  const enemy = G.selfTeam === 'red' ? 'BLUE' : G.selfTeam === 'blue' ? 'RED' : 'OTHER';
   ui.pause.querySelector('p').textContent = first
-    ? 'Click to capture the mouse. Esc opens the pause menu later.'
+    ? `Click to capture the mouse. You are on ${mine} TEAM — eliminate ${enemy} TEAM.`
     : 'The match keeps running. You are vulnerable.';
   ui.scoreboard.classList.add('hidden');
 }
@@ -2049,6 +2177,8 @@ function closePause() {
 function resumeGame() {
   audio.init();
   audio.setVolume(settings.vol);
+  // The storm clock only starts when the player really enters the match.
+  G.session?.armWhiteout?.();
   closePause();
   if (isTouch) {
     G.mode = 'playing';
@@ -2095,6 +2225,16 @@ function leaveGame(message = '') {
   G.session = null;
   try { session?.close(); } catch {}
   presence?.setState(null, 0);
+  G.zone = null;
+  G.zoneVisR = WORLD.playRadius;
+  G.chill = 0;
+  G.selfTeam = null;
+  G.teamScores.red = 0;
+  G.teamScores.blue = 0;
+  ui.teamHud?.classList.add('hidden');
+  whiteoutWall.visible = false;
+  ui.whiteoutHud.classList.add('hidden');
+  ui.whiteoutFx.classList.remove('on');
 
   G.selfId = null;
   G.spawned = false;
@@ -3056,24 +3196,81 @@ function updateHud(dt) {
   }
 }
 
+function updateWhiteout(dt) {
+  const zone = G.zone;
+  const live = !!(G.session && zone && zone.phase >= 0 && !G.matchEnd);
+  const frost = post.composite.uniforms.uFrost;
+
+  if (!live) {
+    whiteoutWall.visible = false;
+    ui.whiteoutHud.classList.add('hidden');
+    ui.whiteoutHud.style.setProperty('--chill', '0');
+    ui.whiteoutFx.classList.remove('on');
+    frost.value += (0.55 - frost.value) * Math.min(1, dt * 2);
+    return;
+  }
+
+  G.zoneVisR += (zone.r - G.zoneVisR) * Math.min(1, dt * 1.9);
+  whiteoutWall.visible = true;
+  whiteoutWall.scale.set(G.zoneVisR, 72, G.zoneVisR);
+  whiteoutMat.uniforms.uTime.value += dt;
+  whiteoutMat.uniforms.uOpacity.value = zone.phase === 0 ? 0.09 : zone.phase === 2 ? 0.38 : 0.24;
+
+  const dist = Math.hypot(G.pos.x, G.pos.z);
+  const outside = zone.phase >= 1 && dist > zone.r && !G.dead;
+  ui.whiteoutHud.classList.remove('hidden');
+  ui.whiteoutHud.classList.toggle('danger', outside);
+  ui.woKicker.textContent = outside
+    ? 'FREEZING'
+    : zone.phase === 2 ? 'FINAL WHITEOUT' : zone.phase === 0 ? 'STORM IN' : 'WHITEOUT';
+  ui.woTime.textContent = zone.phase === 2
+    ? Math.round(zone.r) + ' M'
+    : Math.floor(zone.sec / 60) + ':' + String(zone.sec % 60).padStart(2, '0');
+  ui.woMeta.textContent = outside
+    ? 'GET INSIDE THE SAFE ZONE'
+    : zone.phase === 0
+      ? 'GET TO THE MIDDLE'
+      : 'SAFE ZONE · ' + Math.round(zone.r) + ' M';
+  ui.whiteoutFx.classList.toggle('on', outside);
+  ui.whiteoutHud.style.setProperty('--chill', outside ? String(Math.min(1, G.chill || 0)) : '0');
+
+  const targetFrost = outside ? 1.6 : 0.55;
+  frost.value += (targetFrost - frost.value) * Math.min(1, dt * 2.4);
+  if (outside) G.shake = Math.max(G.shake, 0.012);
+}
+
 function renderScoreboard(force) {
   if (!G.session) return;
   const rows = [];
   for (const [id, info] of G.roster) {
     const sc = G.scores.get(id) || { k: 0, d: 0 };
-    rows.push({ id, name: info.name, bot: info.bot, ...sc });
+    rows.push({ id, name: info.name, bot: info.bot, team: info.team === 'blue' ? 'blue' : 'red', ...sc });
   }
-  rows.sort((a, b) => b.k - a.k || a.d - b.d || a.name.localeCompare(b.name));
-  ui.scoreRows.innerHTML = rows.map((r, i) => {
-    const col = '#' + new THREE.Color(0x2c4660).getHexString();
-    const color = ['#2c4660', '#6e2f33', '#33513f', '#5b4429', '#39406e', '#74451f', '#2f5b5e', '#512f52'][characterColor(r.id)];
-    return `<div class="score-row ${r.id === G.selfId ? 'me' : ''}">
+  rows.sort((a, b) => {
+    const at = a.team === 'blue' ? 1 : 0;
+    const bt = b.team === 'blue' ? 1 : 0;
+    return at - bt || b.k - a.k || a.d - b.d || a.name.localeCompare(b.name);
+  });
+  let lastTeam = '';
+  const out = [];
+  rows.forEach((r, i) => {
+    if (r.team !== lastTeam) {
+      lastTeam = r.team;
+      const info = TEAMS[lastTeam] || TEAMS.red;
+      const score = G.teamScores[lastTeam] || 0;
+      out.push(`<div class="score-team ${lastTeam} ${lastTeam === G.selfTeam ? 'is-mine' : ''}">
+        <span><i></i>${info.name} TEAM</span><b>${score}</b>
+      </div>`);
+    }
+    const info = TEAMS[r.team] || TEAMS.red;
+    out.push(`<div class="score-row ${r.id === G.selfId ? 'me' : ''}">
       <span class="rank">${i + 1}</span>
-      <span class="name"><i class="swatch" style="background:${color}"></i>${escapeHtml(r.name)}${r.bot ? '<span class="bot-tag">BOT</span>' : ''}</span>
+      <span class="name"><i class="swatch" style="background:${info.css}"></i>${escapeHtml(r.name)}${r.bot ? '<span class="bot-tag">BOT</span>' : ''}</span>
       <span class="k">${r.k}</span>
       <span class="d">${r.d}</span>
-    </div>`;
-  }).join('');
+    </div>`);
+  });
+  ui.scoreRows.innerHTML = out.join('');
 }
 
 function updateScoreboardVisibility() {
@@ -3154,6 +3351,7 @@ function loop(fixedDt) {
 
   effects.update(worldDt, camera);
   audio.setMuted?.(audio.isMuted());
+  updateWhiteout(worldDt);
 
   post.render(scene, camera, elapsed);
   updateFpsChip();

@@ -30,6 +30,7 @@
   </div>
 </div>
 <canvas id="game"></canvas>
+<div id="whiteoutFx" aria-hidden="true"></div>
 
 <!-- ===================== RADIO ===================== -->
 <div id="radio" aria-label="Radio">
@@ -52,6 +53,18 @@
     <div class="grow"></div>
     <button class="chip action" id="muteBtn">SOUND&nbsp;ON</button>
     <button class="chip action" id="menuBtn">MENU</button>
+  </div>
+
+  <div id="teamHud" class="team-hud hidden" role="status" aria-live="polite">
+    <span class="team-side red" id="teamRed"><i></i><b>RED</b><em id="redScore">0</em></span>
+    <span class="team-vs">VS</span>
+    <span class="team-side blue" id="teamBlue"><em id="blueScore">0</em><b>BLUE</b><i></i></span>
+  </div>
+
+  <div id="whiteoutHud" class="whiteout-hud hidden" role="status" aria-live="polite">
+    <span class="wo-kicker" id="woKicker">WHITEOUT</span>
+    <b id="woTime">0:16</b>
+    <span class="wo-meta" id="woMeta">THE STORM IS CLOSING IN</span>
   </div>
 
   <div id="killfeed"></div>
@@ -96,7 +109,7 @@
   <div class="panel score-panel">
     <div class="panel-head">
       <span>SCOREBOARD</span>
-      <span class="tiny">GOAL: 15 ELIMINATIONS</span>
+      <span class="tiny" id="scoreGoal">FIRST TO 30 TEAM ELIMINATIONS</span>
     </div>
     <div class="score-head"><span>#</span><span>PLAYER</span><span>K</span><span>D</span></div>
     <div id="scoreRows"></div>
@@ -154,11 +167,11 @@
 
       <div class="c7-mode">
         <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
-        <div class="c7-mode-name">SOLO</div>
-        <div class="c7-mode-meta"><span><b id="soloCount">1</b> PLAYING SOLO</span></div>
+        <div class="c7-mode-name">TEAM BATTLE</div>
+        <div class="c7-mode-meta"><span><b id="soloCount">1</b> PLAYING · RED VS BLUE</span></div>
 
         <button type="button" class="c7-deploy" id="hostBtn">
-          <span>DEPLOY SOLO<small>PICK A MAP</small></span>
+          <span>DEPLOY TEAM<small>RED VS BLUE · PICK A MAP</small></span>
           <i aria-hidden="true">&#8599;</i>
         </button>
         <div id="menuStatus" class="c7-status">Ready.</div>
@@ -371,20 +384,20 @@
     <header class="parks-head">
       <button type="button" class="parks-back" id="parksBack"><i aria-hidden="true">&#8249;</i> BACK</button>
       <h2 id="parksTitle">CHOOSE YOUR MAP</h2>
-      <span class="parks-me"><i aria-hidden="true">&#9673;</i> SOLO</span>
+      <span class="parks-me"><i aria-hidden="true">&#9673;</i> TEAM</span>
     </header>
     <div class="parks-layout">
       <aside class="parks-list" id="parkPins" aria-label="Maps"></aside>
       <section class="parks-stage">
         <span class="parks-kicker"><i></i>SELECTED MAP<i></i></span>
         <div class="parks-name" id="parkPickName">CRATE YARD</div>
-        <div class="parks-live"><b id="parkPickCount">0</b> PLAYING SOLO</div>
+        <div class="parks-live"><b id="parkPickCount">0</b> PLAYING TEAM</div>
         <div class="c7-mode parks-mode">
           <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
-          <div class="c7-mode-name">SOLO</div>
-          <div class="c7-mode-meta"><span><b id="parkSoloCount">1</b> PLAYING SOLO</span></div>
+          <div class="c7-mode-name">TEAM BATTLE</div>
+          <div class="c7-mode-meta"><span><b id="parkSoloCount">1</b> PLAYING · RED VS BLUE</span></div>
           <button type="button" class="c7-deploy" id="parkRide">
-            <span>DEPLOY SOLO<small id="parkRideMap">CRATE YARD</small></span>
+            <span>DEPLOY TEAM<small id="parkRideMap">CRATE YARD</small></span>
             <i aria-hidden="true">&#8599;</i>
           </button>
         </div>
