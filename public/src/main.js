@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
 import {
   PLAYER, BALL, WORLD, RESPAWN_MS, WIND,
-  terrainHeight, terrainNormal, terrainSlope, resolvePlayerCollision, clampToWorld
+  terrainHeight, terrainNormal, terrainSlope, resolvePlayerCollision, clampToWorld,
+  setActiveMap, activeMapId
 } from '../shared/world.js';
 import { createWorld } from './scene.js';
 import { createEffects } from './fx.js';
@@ -9,6 +10,7 @@ import { createAudio } from './audio.js';
 import { createRadio } from './radio.js';
 import { createCharacter, makeNameTag, createViewModel, characterColor, createLockerItem, LOOK_PALETTES } from './character.js';
 import { hostGame } from './net.js';
+import { createPresence } from './presence.js';
 
 // ---------------------------------------------------------------------------
 // DOM
@@ -17,6 +19,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
+const mapParam = params.get('map');
 const isTypingTarget = (el) => el instanceof Element &&
   (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 // rendering budget only: a phone keeps the lower pixel ratio even though the
@@ -134,6 +137,17 @@ if (settings.lookVersion !== 2) {
   saveSettings();
 } else {
   settings.look = { ...defaults.look, ...(settings.look || {}) };
+}
+// The scene is built once per page around one map, so a map switch reloads
+// with ?map=<id> instead of showing the wrong snow under the chosen name.
+if (mapParam) {
+  settings.park = mapParam;
+  saveSettings();
+}
+setActiveMap(settings.park);
+if (settings.park !== activeMapId()) {
+  settings.park = activeMapId();
+  saveSettings();
 }
 ui.sensRange.value = settings.sens;
 ui.volRange.value = settings.vol;
@@ -1575,9 +1589,9 @@ if (ui.menu) {
 preview.show();
 
 // ---------------------------------------------------------------------------
-// Maps: the choose-your-map screen in front of the mountain. There is no
-// presence server, so the only counts this client can honestly report are the
-// real humans in its own match (solo: just you).
+// Maps: the choose-your-map screen in front of the mountain. Player counts
+// come from a small PeerJS relay (presence.js), so a second browser on the
+// same map is counted for real; the local match is always included.
 // ---------------------------------------------------------------------------
 const PARKS = [
   { id: 'shirakumo', name: 'SHIRAKUMO' },
@@ -1590,16 +1604,19 @@ const PARKS = [
   { id: 'birk', name: 'BIRK' }
 ];
 let park = PARKS[0];
+let presence = null;
+let presenceCounts = {};
 
 // Real players this client knows about: everyone in its match, or just you
-// while sitting in the menu. No server means no global population to count.
+// while sitting in the menu.
 function livePlayers() {
   if (!G.session) return 1;
   return Math.max(1, [...G.roster.values()].filter((r) => !r.bot).length);
 }
 
 function mapPlayers(id) {
-  return G.session && park.id === id ? livePlayers() : 0;
+  const local = G.session && park.id === id ? livePlayers() : 0;
+  return Math.max(local, presenceCounts[id] || 0);
 }
 
 function paintParkCounts() {
@@ -1608,7 +1625,7 @@ function paintParkCounts() {
     if (count) count.textContent = mapPlayers(row.dataset.park) + ' playing solo';
   }
   if (ui.parkPickCount) ui.parkPickCount.textContent = String(mapPlayers(park.id));
-  if (ui.parkSoloCount) ui.parkSoloCount.textContent = String(livePlayers());
+  if (ui.parkSoloCount) ui.parkSoloCount.textContent = String(mapPlayers(park.id));
 }
 
 function renderParks() {
@@ -1664,7 +1681,24 @@ renderParks();
 selectPark(settings.park || park.id);
 if (ui.soloCount) ui.soloCount.textContent = String(livePlayers());
 
+presence = createPresence({
+  onCounts: (counts) => { presenceCounts = counts; paintParkCounts(); },
+  onMode: () => paintParkCounts()
+});
+presence.start();
+
 async function startRide() {
+  // Different map selected: rebuild the snow for it, then start there.
+  if (park.id !== activeMapId()) {
+    settings.park = park.id;
+    saveSettings();
+    setLoading(true, 'Loading ' + park.name + '…');
+    const url = new URL(location.href);
+    url.searchParams.set('map', park.id);
+    url.searchParams.set('ride', '1');
+    location.assign(url.toString());
+    return;
+  }
   closeParks();
   audio.init();
   audio.setVolume(settings.vol);
@@ -1691,6 +1725,7 @@ async function startRide() {
     await session.start();
     G.session = session;
     G.selfId = 'host';
+    presence?.setState(park.id, livePlayers());
     ui.hud.classList.remove('hidden');
     ui.menu.classList.add('hidden');
     setLoading(false);
@@ -1713,6 +1748,7 @@ async function startRide() {
 function handleRoster(players) {
   G.roster.clear();
   for (const p of players) G.roster.set(p.id, { name: p.name, bot: p.bot });
+  if (G.session) presence?.setState(park.id, livePlayers());
   // refresh existing name tags
   for (const [id, r] of G.remotes) {
     const info = G.roster.get(id);
@@ -2047,6 +2083,7 @@ function leaveGame(message = '') {
   const session = G.session;
   G.session = null;
   try { session?.close(); } catch {}
+  presence?.setState(null, 0);
 
   G.selfId = null;
   G.spawned = false;
@@ -2118,6 +2155,7 @@ function leaveGame(message = '') {
 
 window.addEventListener('beforeunload', () => {
   try { G.session?.close(); } catch {}
+  presence?.stop();
 });
 
 // ---------------------------------------------------------------------------
@@ -3035,6 +3073,7 @@ function updateRoomInfo() {
   if (ui.soloCount) ui.soloCount.textContent = String(livePlayers());
   paintParkCounts();
   if (!G.session) return;
+  presence?.setState(park.id, livePlayers());
   ui.onlineCount.textContent = livePlayers();
 }
 
@@ -3143,6 +3182,15 @@ audio.setVolume(settings.vol);
 // Update online count from roster changes
 setInterval(updateRoomInfo, 1000);
 
+// A deploy that switched maps reloads once with ?ride=1: start the chosen
+// solo round right away, after stripping the one-shot flag from the URL.
+if (params.get('ride') === '1' && !G.session) {
+  const clean = new URL(location.href);
+  clean.searchParams.delete('ride');
+  history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+  setTimeout(() => { startRide(); }, 120);
+}
+
 // Debug / automated test hooks (only with ?debug)
 if (DEBUG) {
   window.__sbw = {
@@ -3153,7 +3201,9 @@ if (DEBUG) {
     startRide: () => startRide(),
     step: (dt = 1 / 60) => loop(dt),
     get renderScale() { return renderScale; },
-    get fps() { return fpsFrames / Math.max(0.001, fpsAccum); }
+    get fps() { return fpsFrames / Math.max(0.001, fpsAccum); },
+    get presenceMode() { return presence?.mode || 'none'; },
+    get presenceError() { return presence?.lastError || ''; }
   };
   window.__capture = (w = 720, q = 0.72) => {
     const c = document.createElement('canvas');

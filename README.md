@@ -40,11 +40,18 @@ läuft auf jedem Static-Host (Vercel, GitHub Pages, Netlify …).
 
 ## Map wählen & Multiplayer
 
-Im Menü führt **DEPLOY SOLO** zu **CHOOSE YOUR MAP**: acht Maps. Die angezeigte
-Spielerzahl ist echt – sie zählt die Menschen in deiner Runde, im Solo also
-dich. Eine map-übergreifende Zahl bräuchte einen Server. **DEPLOY SOLO** startet
-die Runde; die Maps sind im Moment noch Kulisse, gefahren wird überall dieselbe
-Schneefläche.
+Im Menü führt **DEPLOY SOLO** zu **CHOOSE YOUR MAP**: acht Maps mit eigenem
+Terrain, eigenen Spawns und eigener Deckung – Hütte und Teich (Shirakumo),
+Gipfel mit Krater (Apex), Halfpipe-Graben (Aspen Pipe), dichter Waldrücken
+(Forest Line), großer Kicker (Big Air), Eissee mit Schneefort (Bellevue),
+flaches Kistenlager (The Yard) und vier Terrassen (Birk). **DEPLOY SOLO** lädt
+die gewählte Map und startet dort.
+
+Die Spielerzahl pro Map wird ohne eigenen Server über den öffentlichen
+PeerJS-Broker verteilt: ein Browser pro Seite übernimmt die Registry, alle
+anderen melden ihre Runde dorthin. Die Zahl ist also echt – sie zählt die
+Menschen, die gerade auf dieser Map spielen. Klappt der Broker nicht, zeigt
+das Menü nur die eigene Runde an.
 
 Eine Lobby-Code-Oberfläche gibt es nicht mehr. Die WebRTC-Technik in
 `public/src/net.js` (autoritativer Host, Snapshots, Gäste-Eingaben) bleibt für
@@ -132,9 +139,10 @@ snowdown/
 │  │  ├─ character.js     Spielermodelle & First-Person-Hand
 │  │  ├─ fx.js            Partikel, Fußspuren, Einschläge
 │  │  ├─ audio.js         Sound-Effekte (WebAudio) + Loop des Lobby-Tracks
-│  │  └─ net.js           PeerJS-Host/Gast, Raumcodes
+│  │  ├─ net.js           PeerJS-Host/Gast, Raumcodes
+│  │  └─ presence.js      Map-Spielerzahlen über den PeerJS-Broker
 │  ├─ shared/
-│  │  ├─ world.js         Terrainmathematik, Spawns, Hindernisse
+│  │  ├─ world.js         acht Map-Layouts, Terrain, Spawns, Hindernisse
 │  │  └─ sim.js           autoritative Simulation (Host)
 │  ├─ assets/music/       Lobby-Track (Frost Waltz, CC BY 4.0)
 │  ├─ vendor/             three.js r187, peerjs

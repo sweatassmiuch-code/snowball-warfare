@@ -1,7 +1,7 @@
 // Winter world: terrain, frozen pond, pine forest, cabin, atmosphere.
 import * as THREE from '../vendor/three.module.js';
 import {
-  WORLD, POND, OBSTACLES, CABIN, SPAWNS, terrainHeight, fbm, smoothstep
+  WORLD, POND, OBSTACLES, CABIN, SPAWNS, MAP, terrainHeight, fbm, smoothstep
 } from '../shared/world.js';
 
 const SUN_DIR = new THREE.Vector3(-0.42, 0.34, -0.72).normalize();
@@ -355,7 +355,7 @@ export function createWorld(renderer, quality = 'high') {
     const y = terrainHeight(x, z);
     pos.setY(i, y);
     const pd = Math.hypot(x - POND.x, z - POND.z);
-    const pondT = 1 - smoothstep(POND.r * 0.85, POND.r * 1.45, pd);
+    const pondT = POND.r > 0 ? 1 - smoothstep(POND.r * 0.85, POND.r * 1.45, pd) : 0;
     const n = fbm(x * 0.18, z * 0.18, 3);
     const shade = 0.87 + n * 0.075 - Math.min(0.09, Math.max(0, -y) * 0.012);
     let r = shade * 0.945, g = shade * 0.975, b = shade * 1.02;
@@ -388,8 +388,9 @@ export function createWorld(renderer, quality = 'high') {
   scene.add(terrain);
 
   // -------------------------------------------------------------------------
-  // Frozen pond
+  // Frozen pond (Bellevue's lake, Shirakumo's pond; absent on the other maps)
   // -------------------------------------------------------------------------
+  if (POND.r > 0) {
   const iceMat = new THREE.MeshStandardMaterial({
     color: 0xb6d2dd,
     map: makeIceTexture(),
@@ -421,15 +422,16 @@ export function createWorld(renderer, quality = 'high') {
     m.receiveShadow = true;
     scene.add(m);
   }
+  }
 
   // -------------------------------------------------------------------------
   // Pine forest
   // -------------------------------------------------------------------------
   const rnd = mulberry32(1337);
   const trees = [];
-  const targetTrees = q === 0 ? 60 : q === 1 ? 110 : 160;
+  const targetTrees = Math.round((q === 0 ? 60 : q === 1 ? 110 : 160) * (MAP.treeScale || 1));
   let guard = 0;
-  while (trees.length < targetTrees && guard++ < 14000) {
+  while (trees.length < targetTrees && guard++ < 36000) {
     let x, z;
     if (trees.length > 8 && rnd() < 0.6) {
       const b = trees[(rnd() * trees.length) | 0];
@@ -443,7 +445,7 @@ export function createWorld(renderer, quality = 'high') {
       x = Math.cos(a) * rr;
       z = Math.sin(a) * rr;
     }
-    if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 5) continue;
+    if (POND.r > 0 && Math.hypot(x - POND.x, z - POND.z) < POND.r + 5) continue;
     if (Math.hypot(x - CABIN.x, z - CABIN.z) < 11) continue;
     let bad = false;
     for (const s of SPAWNS) if (Math.hypot(x - s.x, z - s.z) < 6.5) { bad = true; break; }
@@ -580,6 +582,33 @@ export function createWorld(renderer, quality = 'high') {
   rocks.instanceMatrix.needsUpdate = true;
   caps.instanceMatrix.needsUpdate = true;
   scene.add(rocks, caps);
+
+  // -------------------------------------------------------------------------
+  // Crates and snow walls: the cover the map is actually built from
+  // -------------------------------------------------------------------------
+  const propWood = new THREE.MeshStandardMaterial({
+    map: makeWoodTexture(), roughness: 0.86, metalness: 0, envMapIntensity: 0.18
+  });
+  const propWall = new THREE.MeshStandardMaterial({
+    color: 0xe6f0f7, roughness: 0.93, metalness: 0, envMapIntensity: 0.3
+  });
+  for (const o of OBSTACLES) {
+    if (o.kind === 'rock' || o.kind === 'cabin') continue;
+    const isWall = o.kind === 'wall';
+    const wood = isWall ? propWall : propWood;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d), wood);
+    body.position.set(o.x, o.y + o.h / 2, o.z);
+    body.rotation.y = o.rot || 0;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    scene.add(body);
+
+    const snow = new THREE.Mesh(new THREE.BoxGeometry(o.w + 0.1, 0.14, o.d + 0.1), snowCapMat);
+    snow.position.set(o.x, o.y + o.h + 0.05, o.z);
+    snow.rotation.y = body.rotation.y;
+    snow.castShadow = true;
+    scene.add(snow);
+  }
 
   // -------------------------------------------------------------------------
   // Cabin
@@ -1045,6 +1074,7 @@ export function createWorld(renderer, quality = 'high') {
     smoke.push({ sprite: s, t: Math.random() * 6, speed: 0.5 + Math.random() * 0.4, drift: Math.random() * 2 - 1 });
   }
   const chimneyWorld = new THREE.Vector3(CABIN.x + CABIN.w * 0.28, baseY + 5.8, CABIN.z - CABIN.d * 0.2);
+  const hasCabin = CABIN.x > -400;
 
   // -------------------------------------------------------------------------
   // Update
@@ -1083,8 +1113,10 @@ export function createWorld(renderer, quality = 'high') {
       m.position.y = terrainHeight(x, z) + 1.6;
     }
 
-    // Smoke puffs
+    // Smoke puffs (only where the map actually has a cabin)
     for (const p of smoke) {
+      p.sprite.visible = hasCabin;
+      if (!hasCabin) continue;
       p.t += dt * p.speed;
       if (p.t > 6.5) p.t -= 6.5;
       const life = p.t / 6.5;
