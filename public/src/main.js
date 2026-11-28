@@ -76,7 +76,7 @@ window.addEventListener('keydown', tryHandheldFullscreen);
 // above does the real work. It must not consume that attempt.
 if (handheld) goImmersive();
 const ui = {
-  hud: $('hud'), menu: $('menu'), loading: $('loading'), loadingText: $('loadingText'),
+  hud: $('hud'), menu: $('menu'), loading: $('loading'), loadingText: $('loadingText'), loadingBar: $('loadingBar'),
   hostBtn: $('hostBtn'),
   qualitySel: $('qualitySel'), botsSel: $('botsSel'), sensRange: $('sensRange'), volRange: $('volRange'),
   sensVal: $('sensVal'), volVal: $('volVal'), menuStatus: $('menuStatus'),
@@ -605,11 +605,19 @@ function setMenuStatus(text, cls = '') {
   ui.menuStatus.className = 'c7-status ' + cls;
 }
 
-function setLoading(on, text = 'Connecting…') {
+function setLoading(on, text = 'Loading…', progress = null) {
   ui.loading.classList.toggle('hidden', !on);
+  ui.loading.classList.toggle('is-busy', on && progress == null);
   ui.loadingText.textContent = text;
+  if (progress != null) ui.loadingBar.style.width = Math.round(progress * 100) + '%';
   ui.hostBtn.disabled = on;
 }
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const nextFrames = (n = 2) => new Promise((resolve) => {
+  const tick = () => (--n <= 0 ? resolve() : requestAnimationFrame(tick));
+  requestAnimationFrame(tick);
+});
 
 
 // ---------------------------------------------------------------------------
@@ -1594,14 +1602,14 @@ preview.show();
 // same map is counted for real; the local match is always included.
 // ---------------------------------------------------------------------------
 const PARKS = [
-  { id: 'shirakumo', name: 'SHIRAKUMO' },
-  { id: 'apex', name: 'APEX' },
-  { id: 'aspen', name: 'ASPEN PIPE' },
-  { id: 'forest', name: 'FOREST LINE' },
-  { id: 'bigair', name: 'BIG AIR' },
-  { id: 'bellevue', name: 'BELLEVUE' },
-  { id: 'yard', name: 'THE YARD' },
-  { id: 'birk', name: 'BIRK' }
+  { id: 'shirakumo', name: 'PINE HOLLOW' },
+  { id: 'apex', name: 'SUMMIT SCAR' },
+  { id: 'aspen', name: 'GLACIER GULLY' },
+  { id: 'forest', name: 'BLACKPINE RIDGE' },
+  { id: 'bigair', name: 'LAUNCH RIDGE' },
+  { id: 'bellevue', name: 'FROZEN FORT' },
+  { id: 'yard', name: 'CRATE YARD' },
+  { id: 'birk', name: 'TERRACE STEPS' }
 ];
 let park = PARKS[0];
 let presence = null;
@@ -1728,10 +1736,12 @@ async function startRide() {
     presence?.setState(park.id, livePlayers());
     ui.hud.classList.remove('hidden');
     ui.menu.classList.add('hidden');
-    setLoading(false);
     setMenuStatus('Ready.', 'ok');
     G.mode = 'paused';
     openPause(true);
+    // The loader stays until the map actually has pixels on screen.
+    await nextFrames(2);
+    setLoading(false);
     showToast('Map: ' + park.name);
   } catch (err) {
     console.error(err);
@@ -3184,12 +3194,90 @@ setInterval(updateRoomInfo, 1000);
 
 // A deploy that switched maps reloads once with ?ride=1: start the chosen
 // solo round right away, after stripping the one-shot flag from the URL.
-if (params.get('ride') === '1' && !G.session) {
+const autoRide = params.get('ride') === '1' && !G.session;
+if (autoRide) {
   const clean = new URL(location.href);
   clean.searchParams.delete('ride');
   history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
-  setTimeout(() => { startRide(); }, 120);
 }
+
+// ---------------------------------------------------------------------------
+// Boot gate: the lobby appears only after fonts, menu art and the first frame
+// are ready. A ride reload keeps the same overlay and hands it to startRide.
+// ---------------------------------------------------------------------------
+const BOOT_IMAGES = ['./assets/menu-sunset.png', './assets/map-arena.jpg', './assets/menu-resort.jpg'];
+const BOOT_FONTS = [
+  '400 24px "Knewave"',
+  '500 16px "Barlow Condensed"',
+  '400 16px "DM Sans"',
+  '400 24px "Anton"',
+  '400 24px "Permanent Marker"',
+  '600 16px "Barlow Condensed"',
+  '700 16px "Barlow Condensed"'
+];
+
+function preloadBootImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    img.onload = () => {
+      if (img.decode) img.decode().then(finish, finish);
+      else finish();
+    };
+    img.onerror = finish;
+    setTimeout(finish, 12000);
+    img.src = src;
+  });
+}
+
+async function runBoot(wasAutoRide) {
+  const started = performance.now();
+  const total = BOOT_IMAGES.length + 3;
+  let done = 0;
+  const paint = (label) => setLoading(true, label, Math.min(0.96, done / total));
+
+  setLoading(true, 'LOADING THE MOUNTAIN…', 0.04);
+  await Promise.all(BOOT_IMAGES.map(async (src) => {
+    await preloadBootImage(src);
+    done++;
+    paint('LOADING THE MOUNTAIN…');
+  }));
+
+  done++;
+  paint('PREPARING THE SLOPES…');
+  await Promise.race([
+    Promise.allSettled(BOOT_FONTS.map((font) => document.fonts?.load(font) || Promise.resolve())),
+    wait(6000)
+  ]);
+
+  if (document.readyState !== 'complete') {
+    await Promise.race([
+      new Promise((resolve) => window.addEventListener('load', resolve, { once: true })),
+      wait(3000)
+    ]);
+  }
+
+  done++;
+  paint('PREPARING THE SLOPES…');
+  await nextFrames(2);
+
+  done++;
+  paint('READY');
+  setLoading(true, 'READY', 1);
+  await wait(Math.max(0, 700 - (performance.now() - started)));
+
+  // With ?ride=1 startRide takes over this overlay right away.
+  if (!wasAutoRide) setLoading(false);
+}
+
+runBoot(autoRide).then(() => {
+  if (autoRide) startRide();
+});
 
 // Debug / automated test hooks (only with ?debug)
 if (DEBUG) {

@@ -21,6 +21,14 @@
 <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+<div id="loading" class="loading" role="status" aria-live="polite">
+  <div class="loading-card">
+    <div class="loading-brand"><i>&#10052;</i>SNOWDOWN</div>
+    <div class="loading-track"><i id="loadingBar"></i></div>
+    <div id="loadingText">LOADING THE MOUNTAIN&hellip;</div>
+    <div class="loading-sub">Fresh snow &middot; eight maps &middot; radio</div>
+  </div>
+</div>
 <canvas id="game"></canvas>
 
 <!-- ===================== RADIO ===================== -->
@@ -369,25 +377,20 @@
       <aside class="parks-list" id="parkPins" aria-label="Maps"></aside>
       <section class="parks-stage">
         <span class="parks-kicker"><i></i>SELECTED MAP<i></i></span>
-        <div class="parks-name" id="parkPickName">THE YARD</div>
+        <div class="parks-name" id="parkPickName">CRATE YARD</div>
         <div class="parks-live"><b id="parkPickCount">0</b> PLAYING SOLO</div>
         <div class="c7-mode parks-mode">
           <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
           <div class="c7-mode-name">SOLO</div>
           <div class="c7-mode-meta"><span><b id="parkSoloCount">1</b> PLAYING SOLO</span></div>
           <button type="button" class="c7-deploy" id="parkRide">
-            <span>DEPLOY SOLO<small id="parkRideMap">THE YARD</small></span>
+            <span>DEPLOY SOLO<small id="parkRideMap">CRATE YARD</small></span>
             <i aria-hidden="true">&#8599;</i>
           </button>
         </div>
       </section>
     </div>
   </section>
-
-  <div id="loading" class="loading hidden">
-    <div class="spinner"></div>
-    <div id="loadingText">Creating room&hellip;</div>
-  </div>
 </div>
 
 <!-- ===================== ROTATE / FULLSCREEN ===================== -->

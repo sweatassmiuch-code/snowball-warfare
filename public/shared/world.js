@@ -111,7 +111,7 @@ const NO_POND = { x: 0, z: 0, r: 0, level: 0 };
 // ---------------------------------------------------------------------------
 const LAYOUTS = {
   shirakumo: {
-    name: 'SHIRAKUMO',
+    name: 'PINE HOLLOW',
     treeScale: 1,
     spawns: ringSpawns(80, 0.38),
     pond: { x: 8, z: -30, r: 20, level: -0.9 },
@@ -129,7 +129,7 @@ const LAYOUTS = {
   },
 
   apex: {
-    name: 'APEX',
+    name: 'SUMMIT SCAR',
     treeScale: 0.6,
     spawns: ringSpawns(84, 0.2),
     pond: NO_POND,
@@ -154,7 +154,7 @@ const LAYOUTS = {
   },
 
   aspen: {
-    name: 'ASPEN PIPE',
+    name: 'GLACIER GULLY',
     treeScale: 0.35,
     spawns: [
       { x: -66, z: -58 }, { x: -22, z: -58 }, { x: 22, z: -58 }, { x: 66, z: -58 },
@@ -179,7 +179,7 @@ const LAYOUTS = {
   },
 
   forest: {
-    name: 'FOREST LINE',
+    name: 'BLACKPINE RIDGE',
     treeScale: 2.2,
     spawns: ringSpawns(78, 1.1),
     pond: NO_POND,
@@ -200,7 +200,7 @@ const LAYOUTS = {
   },
 
   bigair: {
-    name: 'BIG AIR',
+    name: 'LAUNCH RIDGE',
     treeScale: 0.4,
     spawns: [
       { x: -58, z: -62 }, { x: -20, z: -66 }, { x: 20, z: -66 }, { x: 58, z: -62 },
@@ -222,7 +222,7 @@ const LAYOUTS = {
   },
 
   bellevue: {
-    name: 'BELLEVUE',
+    name: 'FROZEN FORT',
     treeScale: 0.5,
     spawns: ringSpawns(84, 0.7),
     pond: { x: 0, z: 0, r: 46, level: -2.4 },
@@ -241,7 +241,7 @@ const LAYOUTS = {
   },
 
   yard: {
-    name: 'THE YARD',
+    name: 'CRATE YARD',
     treeScale: 0.55,
     spawns: ringSpawns(80, 0.0),
     pond: NO_POND,
@@ -261,7 +261,7 @@ const LAYOUTS = {
   },
 
   birk: {
-    name: 'BIRK',
+    name: 'TERRACE STEPS',
     treeScale: 0.9,
     spawns: ringSpawns(82, 0.9),
     pond: NO_POND,

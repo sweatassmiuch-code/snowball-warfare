@@ -41,10 +41,10 @@ läuft auf jedem Static-Host (Vercel, GitHub Pages, Netlify …).
 ## Map wählen & Multiplayer
 
 Im Menü führt **DEPLOY SOLO** zu **CHOOSE YOUR MAP**: acht Maps mit eigenem
-Terrain, eigenen Spawns und eigener Deckung – Hütte und Teich (Shirakumo),
-Gipfel mit Krater (Apex), Halfpipe-Graben (Aspen Pipe), dichter Waldrücken
-(Forest Line), großer Kicker (Big Air), Eissee mit Schneefort (Bellevue),
-flaches Kistenlager (The Yard) und vier Terrassen (Birk). **DEPLOY SOLO** lädt
+Terrain, eigenen Spawns und eigener Deckung – Hütte und Teich (Pine Hollow),
+Gipfel mit Krater (Summit Scar), Halfpipe-Graben (Glacier Gully), dichter Waldrücken
+(Blackpine Ridge), großer Kicker (Launch Ridge), Eissee mit Schneefort (Frozen Fort),
+flaches Kistenlager (Crate Yard) und vier Terrassen (Terrace Steps). **DEPLOY SOLO** lädt
 die gewählte Map und startet dort.
 
 Die Spielerzahl pro Map wird ohne eigenen Server über den öffentlichen
