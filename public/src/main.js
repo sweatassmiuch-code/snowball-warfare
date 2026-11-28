@@ -1739,8 +1739,9 @@ async function startRide() {
     setMenuStatus('Ready.', 'ok');
     G.mode = 'paused';
     openPause(true);
-    // The loader stays until the map actually has pixels on screen.
-    await nextFrames(2);
+    // The loader stays until the map actually has pixels on screen, but
+    // never longer than 2.5 s if a slow renderer cannot feed two frames.
+    await Promise.race([nextFrames(2), wait(2500)]);
     setLoading(false);
     showToast('Map: ' + park.name);
   } catch (err) {
