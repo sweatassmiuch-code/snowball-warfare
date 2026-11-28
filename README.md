@@ -4,7 +4,7 @@ Stilisierter Multiplayer-Schneeballshooter im Schneesturm.
 **Ein Treffer – und du bist raus.**
 
 Ein komplett statisches Browser-Spiel: Three.js für die Optik, PeerJS/WebRTC für
-das Multiplayer-Netzwerk. Kein Server-Prozess, kein Account, kein Download –
+das Multiplayer-Netzwerk. Kein Server-Prozess, kein Download –
 läuft auf jedem Static-Host (Vercel, GitHub Pages, Netlify …).
 
 ---
@@ -49,6 +49,20 @@ Es gibt keinen dedizierten Server. Der **Host ist autoritativ**:
 
 Damit funktioniert das Spiel auf Vercel & Co., ohne WebSocket-Server.
 Maximal 8 menschliche Spieler pro Raum, beliebig viele Zuschauer-Bots.
+
+---
+
+## Konto & Freunde
+
+Das Profilbild oben rechts im Menü öffnet **SIGN IN** und **CREATE ACCOUNT**
+(Username, E-Mail, Passwort). Ein Konto schaltet den Friends-Tab frei und trägt
+die Freundesliste, den Spielernamen und das Profilbild (Initiale plus Farbe aus
+dem Username). Passwörter werden nie im Klartext abgelegt, sondern als
+PBKDF2-SHA256-Hash mit eigenem Salt in `sbw.accounts.v1` im `localStorage`.
+
+Es gibt keinen Server, also lebt ein Konto in diesem Browser: derselbe Login auf
+einem anderen Gerät existiert nicht. Namen aus der Zeit vor den Konten wandern
+beim ersten Registrieren in die neue Freundesliste.
 
 ---
 

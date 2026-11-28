@@ -2444,3 +2444,207 @@ body.touch-device.portrait #rotate { display: flex; }
   .radio-artist, .radio-count, .radio-tag { display: none; }
   .radio-meta { max-width: 42vw; }
 }
+
+/* friends tab ----------------------------------------------------------- */
+.c7-friends-card {
+  width: min(600px, 94vw);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.c7-friends-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 4px; }
+.c7-friends-add input, .c7-friends-join input {
+  width: 100%; min-width: 0; height: 40px; padding: 0 12px;
+  border: 1px solid rgba(203, 231, 241, 0.18); border-radius: 8px;
+  background: rgba(3, 14, 21, 0.48); color: #fff;
+  font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; outline: none;
+  transition: border-color 0.15s;
+}
+.c7-friends-add input::placeholder, .c7-friends-join input::placeholder { color: rgba(199, 222, 232, 0.4); }
+.c7-friends-add input:focus, .c7-friends-join input:focus { border-color: var(--orange); }
+.c7-friends-add button, .c7-friends-invite button, .c7-friends-join button {
+  height: 40px; padding: 0 16px; flex: none;
+  border: 1px solid rgba(255, 122, 67, 0.5); border-radius: 8px;
+  background: transparent; color: var(--orange);
+  font-size: 8.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+  cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.c7-friends-add button:hover, .c7-friends-invite button:hover, .c7-friends-join button:hover {
+  background: var(--orange); color: #12262c;
+}
+.c7-friends-list { display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; scrollbar-width: none; }
+.c7-friends-list::-webkit-scrollbar { display: none; }
+.c7-friends-list:empty { display: none; }
+.c7-friend {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border: 1px solid rgba(203, 231, 241, 0.12); border-radius: 10px;
+  background: rgba(9, 31, 42, 0.55);
+}
+.c7-friend-av {
+  flex: none; width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #33738f, #1d4a60);
+  color: #eaf7fb;
+  font-family: var(--cond); font-style: normal; font-size: 16px; font-weight: 600;
+}
+.c7-friend-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.c7-friend-text b {
+  font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #eaf7fb;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.c7-friend-text small { font-size: 7px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #7f9daa; }
+.c7-friend-inv, .c7-friend-del {
+  flex: none; height: 28px; padding: 0 10px;
+  border: 1px solid rgba(255, 122, 67, 0.45); border-radius: 7px;
+  background: transparent; color: var(--orange);
+  font-size: 7.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+  cursor: pointer;
+}
+.c7-friend-inv:hover { background: var(--orange); color: #12262c; }
+.c7-friend-del { border-color: rgba(203, 231, 241, 0.18); color: #9fbac5; font-size: 13px; padding: 0 9px; }
+.c7-friend-del:hover { border-color: var(--danger); color: var(--danger); }
+.c7-friends-invite {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(203, 231, 241, 0.12); border-radius: 10px;
+  background: rgba(9, 31, 42, 0.55);
+}
+.c7-friends-invite div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.c7-friends-invite b { font-size: 8px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #cfe6ee; }
+.c7-friends-invite span { font-size: 11px; color: #8facb7; }
+.c7-friends-join {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+}
+.c7-friends-join span { font-size: 7.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #9db9c4; }
+.c7-friends-join input { height: 36px; font-family: var(--cond); font-size: 16px; letter-spacing: 0.22em; }
+.c7-friends-join button { height: 36px; }
+@media (max-width: 900px), (max-height: 560px) {
+  .c7-friends-join { grid-template-columns: minmax(0, 1fr) auto; }
+  .c7-friends-join span { grid-column: 1 / -1; }
+}
+
+/* account: a small profile picture in the nav, the sign in / register card --- */
+.c7-profile {
+  display: flex; align-items: center; gap: 8px;
+  height: 38px; padding: 0 11px 0 4px;
+  border: 1px solid rgba(255, 216, 163, 0.24); border-radius: 999px;
+  background: rgba(6, 26, 35, 0.55); color: #eaf7fb;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.c7-profile:hover { border-color: var(--gold); background: rgba(255, 216, 163, 0.12); }
+.c7-profile:focus-visible { outline: 2px solid rgba(255, 216, 163, 0.75); outline-offset: 2px; }
+.c7-profile-av {
+  --av-h: 205;
+  position: relative; flex: none;
+  width: 30px; height: 30px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center;
+  background: linear-gradient(160deg, hsl(var(--av-h) 48% 56%), hsl(var(--av-h) 55% 30%));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 8px rgba(2, 10, 17, 0.4);
+}
+.c7-profile-av i {
+  font-family: var(--cond); font-style: normal;
+  font-size: 17px; font-weight: 600; line-height: 1;
+  color: #f3fbff; text-shadow: 0 1px 2px rgba(3, 18, 26, 0.45);
+}
+.c7-profile-av svg { position: absolute; width: 20px; height: 20px; fill: rgba(226, 244, 252, 0.9); }
+.c7-profile:not(.is-in) .c7-profile-av {
+  background: rgba(203, 231, 241, 0.08);
+  border: 1px dashed rgba(203, 231, 241, 0.35);
+  box-shadow: none;
+}
+.c7-profile.is-in .c7-profile-av svg,
+.c7-profile:not(.is-in) .c7-profile-av i { display: none; }
+.c7-profile-text {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  min-width: 0; max-width: 118px;
+}
+.c7-profile-text b {
+  max-width: 100%; font-size: 9px; font-weight: 800; letter-spacing: 0.1em;
+  text-transform: uppercase; color: #eaf7fb;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.c7-profile-text small {
+  max-width: 100%; font-size: 7px; letter-spacing: 0.04em; color: #7f9daa;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.c7-account-card {
+  width: min(420px, 94vw);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.c7-auth { display: flex; flex-direction: column; gap: 10px; }
+.c7-auth-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px;
+  border: 1px solid rgba(203, 231, 241, 0.12); border-radius: 10px;
+  background: rgba(3, 14, 21, 0.45);
+}
+.c7-auth-tab {
+  height: 30px; border: 0; border-radius: 7px;
+  background: transparent; color: #8facb7;
+  font-size: 8px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+  cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.c7-auth-tab.is-on { background: rgba(255, 122, 67, 0.16); color: var(--orange); }
+.c7-auth-form { display: flex; flex-direction: column; gap: 8px; }
+.c7-auth-form label { display: flex; flex-direction: column; gap: 4px; }
+.c7-auth-form label span {
+  font-size: 7.5px; font-weight: 800; letter-spacing: 0.16em;
+  text-transform: uppercase; color: #9db9c4;
+}
+.c7-auth-form input {
+  width: 100%; height: 38px; padding: 0 12px;
+  border: 1px solid rgba(203, 231, 241, 0.18); border-radius: 8px;
+  background: rgba(3, 14, 21, 0.5); color: #fff;
+  font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: 0.04em;
+  outline: none; transition: border-color 0.15s;
+}
+.c7-auth-form input::placeholder { color: rgba(199, 222, 232, 0.35); }
+.c7-auth-form input:focus { border-color: var(--orange); }
+.c7-auth-error { margin: 0; min-height: 12px; font-size: 10px; line-height: 1.3; color: var(--danger); }
+.c7-auth-submit {
+  height: 40px; border: 1px solid rgba(255, 122, 67, 0.55); border-radius: 8px;
+  background: var(--orange); color: #12262c;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase;
+  cursor: pointer; transition: filter 0.15s;
+}
+.c7-auth-submit:hover { filter: brightness(1.08); }
+.c7-auth-submit:disabled { opacity: 0.6; cursor: progress; }
+.c7-auth-out { background: transparent; color: var(--orange); }
+.c7-auth-me {
+  display: flex; align-items: center; gap: 12px; padding: 12px;
+  border: 1px solid rgba(203, 231, 241, 0.12); border-radius: 10px;
+  background: rgba(9, 31, 42, 0.55);
+}
+.c7-auth-av {
+  --av-h: 205; flex: none;
+  width: 46px; height: 46px; display: grid; place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(160deg, hsl(var(--av-h) 48% 56%), hsl(var(--av-h) 55% 30%));
+  font-family: var(--cond); font-size: 24px; line-height: 1; color: #f3fbff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.c7-auth-me div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.c7-auth-me b {
+  font-size: 14px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #eaf7fb;
+}
+.c7-auth-me small { font-size: 10px; color: #8facb7; overflow: hidden; text-overflow: ellipsis; }
+.c7-auth-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.c7-auth-stats div {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 12px;
+  border: 1px solid rgba(203, 231, 241, 0.12); border-radius: 10px;
+  background: rgba(9, 31, 42, 0.55);
+}
+.c7-auth-stats b { font-family: var(--cond); font-size: 20px; line-height: 1; color: #eaf7fb; }
+.c7-auth-stats span {
+  font-size: 7px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #7f9daa;
+}
+@media (max-width: 900px), (max-height: 560px) {
+  .c7-profile { padding: 0 4px; }
+  .c7-profile-text { display: none; }
+}
+@media (max-width: 600px) {
+  .c7-players { display: none; }
+  .c7-profile { height: 32px; padding: 0 3px; }
+  .c7-profile-av { width: 26px; height: 26px; }
+  .c7-profile-av i { font-size: 15px; }
+}

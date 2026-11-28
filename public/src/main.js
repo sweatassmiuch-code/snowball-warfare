@@ -74,7 +74,7 @@ window.addEventListener('keydown', tryHandheldFullscreen);
 if (handheld) goImmersive();
 const ui = {
   hud: $('hud'), menu: $('menu'), loading: $('loading'), loadingText: $('loadingText'),
-  nameInput: $('nameInput'), hostBtn: $('hostBtn'), joinBtn: $('joinBtn'), joinCode: $('joinCode'),
+  hostBtn: $('hostBtn'), joinBtn: $('joinBtn'), joinCode: $('joinCode'),
   qualitySel: $('qualitySel'), botsSel: $('botsSel'), sensRange: $('sensRange'), volRange: $('volRange'),
   sensVal: $('sensVal'), volVal: $('volVal'), menuStatus: $('menuStatus'),
   roomCode: $('roomCode'), pauseCode: $('pauseCode'), onlineCount: $('onlineCount'), pingVal: $('pingVal'),
@@ -95,6 +95,18 @@ const ui = {
   optionsPanel: $('optionsPanel'), optionsClose: $('optionsClose'),
   eventPlay: $('eventPlay'), joinToggle: $('joinToggle'), joinPanel: $('joinPanel'),
   infoPanel: $('infoPanel'), infoClose: $('infoClose'), fullscreenBtn: $('fullscreenBtn'),
+  friendsPanel: $('friendsPanel'), friendsClose: $('friendsClose'), friendsBadge: $('friendsBadge'),
+  friendForm: $('friendForm'), friendName: $('friendName'), friendsList: $('friendsList'),
+  friendsEmpty: $('friendsEmpty'), friendsInvite: $('friendsInvite'), friendsRoomHint: $('friendsRoomHint'),
+  friendsCode: $('friendsCode'), friendsJoin: $('friendsJoin'), friendsOwner: $('friendsOwner'),
+  profileBtn: $('profileBtn'), profileAvatar: $('profileAvatar'), profileInitial: $('profileInitial'),
+  profileName: $('profileName'), profileSub: $('profileSub'),
+  accountPanel: $('accountPanel'), accountClose: $('accountClose'), accountTitle: $('accountTitle'),
+  authSignedOut: $('authSignedOut'), authSignedIn: $('authSignedIn'),
+  signInForm: $('signInForm'), signInId: $('signInId'), signInPass: $('signInPass'), signInError: $('signInError'),
+  signUpForm: $('signUpForm'), signUpName: $('signUpName'), signUpEmail: $('signUpEmail'), signUpPass: $('signUpPass'), signUpError: $('signUpError'),
+  authAvatar: $('authAvatar'), authName: $('authName'), authEmail: $('authEmail'),
+  authFriendCount: $('authFriendCount'), authSince: $('authSince'), signOutBtn: $('signOutBtn'),
   stick: $('stick'), stickKnob: $('stickKnob'),
   touchSprint: $('touchSprint'), touchDuck: $('touchDuck'), touchJump: $('touchJump'),
   touchThrow: $('touchThrow'), touchScore: $('touchScore'),
@@ -104,7 +116,7 @@ const ui = {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
-const defaults = { name: '', sens: 1, vol: 0.8, quality: 'high', bots: 3, showFps: false, lookVersion: 2, look: { j: 0, s: 0, k: 0, h: 0, b: 0, g: 0, p: 0 } };
+const defaults = { name: '', guestName: '', sens: 1, vol: 0.8, quality: 'high', bots: 3, showFps: false, lookVersion: 2, friends: [], look: { j: 0, s: 0, k: 0, h: 0, b: 0, g: 0, p: 0 } };
 let settings = { ...defaults };
 try {
   settings = { ...defaults, ...JSON.parse(localStorage.getItem('sbw.settings') || '{}') };
@@ -121,7 +133,6 @@ if (settings.lookVersion !== 2) {
 } else {
   settings.look = { ...defaults.look, ...(settings.look || {}) };
 }
-ui.nameInput.value = settings.name;
 ui.sensRange.value = settings.sens;
 ui.volRange.value = settings.vol;
 ui.qualitySel.value = settings.quality;
@@ -505,10 +516,6 @@ function pushFeedNames(s, v, mine) {
 // ---------------------------------------------------------------------------
 // Menu wiring
 // ---------------------------------------------------------------------------
-ui.nameInput.addEventListener('input', () => {
-  settings.name = ui.nameInput.value;
-  saveSettings();
-});
 ui.sensRange.addEventListener('input', () => {
   settings.sens = Number(ui.sensRange.value);
   ui.sensVal.textContent = settings.sens.toFixed(2);
@@ -1082,6 +1089,16 @@ ui.lockerSpinL?.addEventListener('click', () => preview.spin(-1));
 ui.lockerSpinR?.addEventListener('click', () => preview.spin(1));
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (ui.accountPanel && !ui.accountPanel.classList.contains('hidden')) {
+    e.stopPropagation();
+    closeAccount();
+    return;
+  }
+  if (ui.friendsPanel && !ui.friendsPanel.classList.contains('hidden')) {
+    e.stopPropagation();
+    ui.friendsPanel.classList.add('hidden');
+    return;
+  }
   if (ui.infoPanel && !ui.infoPanel.classList.contains('hidden')) {
     e.stopPropagation();
     ui.infoPanel.classList.add('hidden');
@@ -1110,6 +1127,322 @@ function setMenuTab(name) {
 }
 function closeInfo() { ui.infoPanel?.classList.add('hidden'); }
 
+// ---------------------------------------------------------------------------
+// Accounts: username, email and a salted PBKDF2 password hash. There is no
+// server in this game, so an account lives in this browser -- but it is what
+// unlocks the friends tab, carries the friend list and gives the player a face.
+// ---------------------------------------------------------------------------
+const ACCOUNTS_KEY = 'sbw.accounts.v1';
+let accounts = { users: {}, session: null };
+try {
+  const raw = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || 'null');
+  if (raw && typeof raw === 'object' && raw.users && typeof raw.users === 'object') {
+    accounts = { users: raw.users, session: typeof raw.session === 'string' ? raw.session : null };
+  }
+} catch {}
+if (accounts.session && !accounts.users[accounts.session]) accounts.session = null;
+
+function saveAccounts() {
+  try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch {}
+}
+function currentUser() {
+  return accounts.session ? accounts.users[accounts.session] || null : null;
+}
+function bytesToB64(bytes) {
+  let out = '';
+  for (const b of bytes) out += String.fromCharCode(b);
+  return btoa(out);
+}
+function b64ToBytes(b64) {
+  const text = atob(b64);
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
+}
+function newSalt() {
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  return bytesToB64(salt);
+}
+async function hashPassword(password, saltB64) {
+  if (!crypto.subtle) throw new Error('Accounts need a secure (https) connection');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: b64ToBytes(saltB64), iterations: 120000, hash: 'SHA-256' },
+    key, 256
+  );
+  return bytesToB64(new Uint8Array(bits));
+}
+const validUsername = (name) => /^[A-Za-z0-9_]{3,14}$/.test(name);
+const validEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+function avatarHue(name) {
+  let hue = 205;
+  for (const ch of String(name || '')) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+  return hue;
+}
+const userInitial = (user) => (user?.username || '?').slice(0, 1).toUpperCase();
+// The name above the character: the account's username, or Player#### as a guest.
+function playerName() {
+  const user = currentUser();
+  if (user) return user.username.slice(0, 14);
+  if (!settings.guestName) {
+    settings.guestName = 'Player' + Math.floor(1000 + Math.random() * 9000);
+    saveSettings();
+  }
+  return settings.guestName.slice(0, 14);
+}
+
+let authMode = 'in';
+function setAuthMode(mode) {
+  authMode = mode === 'up' ? 'up' : 'in';
+  document.querySelectorAll('[data-auth-mode]').forEach((tab) => {
+    const on = tab.dataset.authMode === authMode;
+    tab.classList.toggle('is-on', on);
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  ui.signInForm?.classList.toggle('hidden', authMode !== 'in');
+  ui.signUpForm?.classList.toggle('hidden', authMode !== 'up');
+  if (ui.signInError) ui.signInError.textContent = '';
+  if (ui.signUpError) ui.signUpError.textContent = '';
+  renderAccount();
+}
+
+function renderAccount() {
+  const user = currentUser();
+  const signedOut = !user;
+  ui.profileBtn?.classList.toggle('is-in', !signedOut);
+  ui.profileAvatar?.style.setProperty('--av-h', String(avatarHue(user?.username || 'snowdown')));
+  if (ui.profileInitial) ui.profileInitial.textContent = signedOut ? '' : userInitial(user);
+  if (ui.profileName) ui.profileName.textContent = user ? user.username.toUpperCase() : 'SIGN IN';
+  if (ui.profileSub) ui.profileSub.textContent = user ? user.email : 'NO ACCOUNT';
+  ui.authSignedOut?.classList.toggle('hidden', !signedOut);
+  ui.authSignedIn?.classList.toggle('hidden', signedOut);
+  if (user) {
+    if (ui.authAvatar) {
+      ui.authAvatar.textContent = userInitial(user);
+      ui.authAvatar.style.setProperty('--av-h', String(avatarHue(user.username)));
+    }
+    if (ui.authName) ui.authName.textContent = user.username;
+    if (ui.authEmail) ui.authEmail.textContent = user.email;
+    if (ui.authFriendCount) ui.authFriendCount.textContent = String(friendNames().length);
+    if (ui.authSince) ui.authSince.textContent = String(new Date(user.created || Date.now()).getFullYear());
+  }
+  if (ui.accountTitle) ui.accountTitle.textContent = user ? 'YOUR ACCOUNT' : (authMode === 'up' ? 'CREATE ACCOUNT' : 'SIGN IN');
+  if (ui.friendsOwner) ui.friendsOwner.textContent = user ? 'SQUAD \u00b7 ' + user.username.toUpperCase() : 'SQUAD \u00b7 NO ACCOUNT';
+}
+
+function openAccount(mode) {
+  if (mode) setAuthMode(mode);
+  renderAccount();
+  ui.accountPanel?.classList.remove('hidden');
+  if (!currentUser()) {
+    const target = authMode === 'up' ? ui.signUpName : ui.signInId;
+    setTimeout(() => target?.focus({ preventScroll: true }), 40);
+  }
+}
+function closeAccount() { ui.accountPanel?.classList.add('hidden'); }
+
+async function createAccount(rawName, rawEmail, rawPass) {
+  const username = String(rawName || '').trim();
+  const email = String(rawEmail || '').trim();
+  const password = String(rawPass || '');
+  if (!validUsername(username)) return { error: 'Username: 3-14 letters, numbers or _' };
+  if (!validEmail(email)) return { error: 'Enter a valid email address' };
+  if (password.length < 6) return { error: 'Password needs at least 6 characters' };
+  const key = username.toLowerCase();
+  if (accounts.users[key]) return { error: 'That username is taken' };
+  if (Object.values(accounts.users).some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+    return { error: 'That email already has an account' };
+  }
+  const salt = newSalt();
+  let hash;
+  try { hash = await hashPassword(password, salt); } catch (err) { return { error: err.message }; }
+  // names collected before accounts existed move onto the first account
+  const carried = Array.isArray(settings.friends) ? settings.friends.slice(0, 20) : [];
+  accounts.users[key] = { username, email, salt, hash, friends: carried, created: Date.now() };
+  accounts.session = key;
+  saveAccounts();
+  if (carried.length) { settings.friends = []; saveSettings(); }
+  signedIn();
+  return { user: accounts.users[key] };
+}
+
+async function signInAccount(rawId, rawPass) {
+  const id = String(rawId || '').trim().toLowerCase();
+  const password = String(rawPass || '');
+  if (!id) return { error: 'Enter your username or email' };
+  const user = accounts.users[id] || Object.values(accounts.users).find((u) => u.email.toLowerCase() === id);
+  if (!user) return { error: 'No account with that username or email' };
+  let hash;
+  try { hash = await hashPassword(password, user.salt); } catch (err) { return { error: err.message }; }
+  if (hash !== user.hash) return { error: 'Wrong password' };
+  accounts.session = user.username.toLowerCase();
+  saveAccounts();
+  signedIn();
+  return { user };
+}
+
+function signedIn() {
+  const user = currentUser();
+  if (!user) return;
+  settings.name = user.username;
+  saveSettings();
+  if (ui.signInPass) ui.signInPass.value = '';
+  if (ui.signUpPass) ui.signUpPass.value = '';
+  renderAccount();
+  renderFriends();
+  closeAccount();
+  ui.friendsPanel?.classList.add('hidden');
+  showToast('Signed in as ' + user.username);
+  audio.ui();
+}
+
+function signOutAccount() {
+  accounts.session = null;
+  saveAccounts();
+  ui.friendsPanel?.classList.add('hidden');
+  setAuthMode('in');
+  renderFriends();
+  showToast('Signed out');
+}
+
+// ---------------------------------------------------------------------------
+// Friends: a squad list tied to the signed in account. There is no presence
+// server, so the tab stores names, copies an invite and joins a room by code.
+// ---------------------------------------------------------------------------
+function friendNames() {
+  const user = currentUser();
+  return user && Array.isArray(user.friends) ? user.friends : [];
+}
+function saveFriendNames(next) {
+  const user = currentUser();
+  if (!user) return false;
+  user.friends = next;
+  saveAccounts();
+  return true;
+}
+
+function roomCodeNow() {
+  const code = (ui.roomCode?.textContent || '').trim();
+  return code && code !== '-----' ? code : '';
+}
+
+function updateFriendsInvite() {
+  const code = roomCodeNow();
+  if (ui.friendsRoomHint) {
+    ui.friendsRoomHint.textContent = code
+      ? 'Room ' + code + ' is open \u2014 the invite carries it.'
+      : 'Deploy a room, then the invite carries the code.';
+  }
+}
+
+function renderFriends() {
+  const names = friendNames();
+  if (ui.friendsBadge) ui.friendsBadge.textContent = names.length;
+  updateFriendsInvite();
+  if (!ui.friendsList) return;
+  ui.friendsList.textContent = '';
+  names.forEach((name, i) => {
+    const row = document.createElement('div');
+    row.className = 'c7-friend';
+    const av = document.createElement('i');
+    av.className = 'c7-friend-av';
+    av.textContent = name.slice(0, 1).toUpperCase();
+    const text = document.createElement('div');
+    text.className = 'c7-friend-text';
+    const label = document.createElement('b');
+    label.textContent = name;
+    const sub = document.createElement('small');
+    sub.textContent = 'on your list';
+    text.append(label, sub);
+    const inv = document.createElement('button');
+    inv.type = 'button';
+    inv.className = 'c7-friend-inv';
+    inv.textContent = 'INVITE';
+    inv.addEventListener('click', () => copyInvite(name));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'c7-friend-del';
+    del.textContent = '\u00d7';
+    del.setAttribute('aria-label', 'Remove ' + name);
+    del.addEventListener('click', () => {
+      const next = friendNames().slice();
+      next.splice(i, 1);
+      saveFriendNames(next);
+      renderFriends();
+      renderAccount();
+      showToast(name + ' removed');
+    });
+    row.append(av, text, inv, del);
+    ui.friendsList.appendChild(row);
+  });
+  ui.friendsEmpty?.classList.toggle('hidden', names.length > 0);
+}
+
+function inviteText(forName) {
+  const code = roomCodeNow();
+  const who = forName ? 'Hey ' + forName + '! ' : '';
+  const base = who + "Come play Snowdown \u2014 one hit, you're out \u00b7 https://snowdown.vercel.app";
+  return code ? base + ' \u00b7 room code ' + code : base;
+}
+
+function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    return navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+  }
+  legacyCopy(text);
+  return Promise.resolve();
+}
+
+function legacyCopy(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  try { document.execCommand('copy'); } catch {}
+  area.remove();
+}
+
+function copyInvite(forName) {
+  audio.init();
+  copyText(inviteText(forName)).then(() => {
+    showToast(forName ? 'Invite for ' + forName + ' copied' : 'Invite copied');
+    audio.ui();
+  });
+}
+
+function openFriends() {
+  if (!currentUser()) {
+    openAccount();
+    showToast('Sign in to open your friends');
+    return;
+  }
+  renderFriends();
+  ui.friendsPanel?.classList.remove('hidden');
+}
+
+function addFriend(raw) {
+  const name = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 14);
+  if (!name) { showToast('Enter a name first'); return; }
+  const names = friendNames();
+  if (names.some(n => n.toLowerCase() === name.toLowerCase())) {
+    showToast(name + ' is already on your list');
+    return;
+  }
+  if (names.length >= 20) { showToast('Your friend list is full (20)'); return; }
+  if (!saveFriendNames([...names, name])) {
+    openAccount();
+    showToast('Sign in to add friends');
+    return;
+  }
+  renderFriends();
+  renderAccount();
+  showToast(name + ' added to friends');
+}
+
 document.querySelectorAll('[data-menu-tab]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const tab = btn.dataset.menuTab;
@@ -1127,6 +1460,11 @@ document.querySelectorAll('[data-menu-tab]').forEach((btn) => {
     } else if (tab === 'options') {
       closeInfo();
       ui.optionsPanel?.classList.toggle('hidden');
+    } else if (tab === 'friends') {
+      closeInfo();
+      ui.optionsPanel?.classList.add('hidden');
+      setCustomizer(false);
+      openFriends();
     } else if (tab === 'info') {
       ui.optionsPanel?.classList.add('hidden');
       ui.infoPanel?.classList.remove('hidden');
@@ -1169,6 +1507,64 @@ ui.optionsBtn?.addEventListener('click', () => {
 ui.optionsClose?.addEventListener('click', () => ui.optionsPanel.classList.add('hidden'));
 ui.infoClose?.addEventListener('click', closeInfo);
 ui.infoPanel?.addEventListener('click', (e) => { if (e.target === ui.infoPanel) closeInfo(); });
+ui.friendsClose?.addEventListener('click', () => ui.friendsPanel.classList.add('hidden'));
+ui.friendsPanel?.addEventListener('click', (e) => {
+  if (e.target === ui.friendsPanel) ui.friendsPanel.classList.add('hidden');
+});
+ui.friendForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  addFriend(ui.friendName.value);
+  ui.friendName.value = '';
+  ui.friendName.focus({ preventScroll: true });
+});
+ui.friendsInvite?.addEventListener('click', () => copyInvite(''));
+function joinFromFriends() {
+  const code = (ui.friendsCode.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 4) { showToast('Enter a valid room code'); return; }
+  ui.joinCode.value = code;
+  ui.friendsPanel.classList.add('hidden');
+  ui.joinPanel.classList.remove('hidden');
+  ui.joinBtn.click();
+}
+ui.friendsJoin?.addEventListener('click', joinFromFriends);
+ui.friendsCode?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); joinFromFriends(); }
+});
+
+ui.profileBtn?.addEventListener('click', () => openAccount());
+ui.accountClose?.addEventListener('click', closeAccount);
+ui.accountPanel?.addEventListener('click', (e) => {
+  if (e.target === ui.accountPanel) closeAccount();
+});
+document.querySelectorAll('[data-auth-mode]').forEach((tab) => {
+  tab.addEventListener('click', () => setAuthMode(tab.dataset.authMode));
+});
+ui.signInForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (ui.signInError) ui.signInError.textContent = '';
+  const submit = ui.signInForm.querySelector('[type="submit"]');
+  if (submit) submit.disabled = true;
+  const result = await signInAccount(ui.signInId.value, ui.signInPass.value);
+  if (submit) submit.disabled = false;
+  if (result.error) {
+    if (ui.signInError) ui.signInError.textContent = result.error;
+    return;
+  }
+  ui.signInId.value = '';
+});
+ui.signUpForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (ui.signUpError) ui.signUpError.textContent = '';
+  const submit = ui.signUpForm.querySelector('[type="submit"]');
+  if (submit) submit.disabled = true;
+  const result = await createAccount(ui.signUpName.value, ui.signUpEmail.value, ui.signUpPass.value);
+  if (submit) submit.disabled = false;
+  if (result.error) {
+    if (ui.signUpError) ui.signUpError.textContent = result.error;
+    return;
+  }
+});
+ui.signOutBtn?.addEventListener('click', signOutAccount);
 ui.joinToggle?.addEventListener('click', () => {
   ui.joinPanel.classList.toggle('hidden');
   if (!ui.joinPanel.classList.contains('hidden')) ui.joinCode.focus();
@@ -1185,12 +1581,9 @@ ui.fullscreenBtn?.addEventListener('click', async () => {
   }
 });
 ui.rotateGo?.addEventListener('click', async () => { await goImmersive(); syncOrientation(); });
-ui.nameInput?.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); ui.hostBtn.click(); }
-});
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !ui.menu || ui.menu.classList.contains('hidden')) return;
-  if (!ui.customize.classList.contains('hidden') || !ui.infoPanel.classList.contains('hidden') || !ui.optionsPanel.classList.contains('hidden')) return;
+  if (!ui.customize.classList.contains('hidden') || !ui.infoPanel.classList.contains('hidden') || !ui.optionsPanel.classList.contains('hidden') || !ui.accountPanel?.classList.contains('hidden')) return;
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
   ui.hostBtn.click();
@@ -1203,6 +1596,13 @@ ui.fpsToggle?.addEventListener('change', () => {
 });
 
 renderLockerGrid();
+const bootUser = currentUser();
+if (bootUser) {
+  settings.name = bootUser.username;
+  saveSettings();
+}
+renderAccount();
+renderFriends();
 paintLook();
 preview.refresh();
 
@@ -1220,7 +1620,7 @@ ui.hostBtn.addEventListener('click', async () => {
   audio.init();
   audio.setVolume(settings.vol);
   if (isTouch) goImmersive();
-  const name = (ui.nameInput.value.trim() || 'Guest').slice(0, 14);
+  const name = playerName();
   settings.name = name;
   saveSettings();
   setMenuStatus('Creating room…');
@@ -1266,7 +1666,7 @@ ui.joinBtn.addEventListener('click', async () => {
     setMenuStatus('Please enter a valid room code.', 'err');
     return;
   }
-  const name = (ui.nameInput.value.trim() || 'Guest').slice(0, 14);
+  const name = playerName();
   settings.name = name;
   saveSettings();
   setMenuStatus('Joining room ' + code + '…');

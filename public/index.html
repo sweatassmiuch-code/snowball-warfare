@@ -108,12 +108,20 @@
     <div class="c7-wordmark"><i>&#10052;</i> SNOWDOWN</div>
     <nav class="c7-tabs" aria-label="Main menu">
       <button type="button" class="c7-tab is-on" data-menu-tab="play">PLAY</button>
+      <button type="button" class="c7-tab" data-menu-tab="friends">FRIENDS <b id="friendsBadge">0</b></button>
       <button type="button" class="c7-tab" data-menu-tab="look">LOOK <b>NEW</b></button>
       <button type="button" class="c7-tab" data-menu-tab="modes">MODES</button>
       <button type="button" class="c7-tab" data-menu-tab="options">OPTIONS</button>
       <button type="button" class="c7-tab" data-menu-tab="info">INFO</button>
     </nav>
     <div class="c7-nav-right">
+      <button type="button" class="c7-profile" id="profileBtn" aria-haspopup="dialog" aria-controls="accountPanel" aria-label="Account">
+        <span class="c7-profile-av" id="profileAvatar">
+          <i id="profileInitial" aria-hidden="true"></i>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.4a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Zm0 1.8c-3.9 0-7 2.2-7 5v1.4h14V19c0-2.8-3.1-5-7-5Z"/></svg>
+        </span>
+        <span class="c7-profile-text"><b id="profileName">SIGN IN</b><small id="profileSub">NO ACCOUNT</small></span>
+      </button>
       <span class="c7-players" title="Players"><i>&#128101;</i><b>1</b></span>
       <button type="button" class="c7-menu-btn" id="optionsBtn" aria-haspopup="dialog" aria-controls="optionsPanel">MENU <i>&#9776;</i></button>
     </div>
@@ -160,11 +168,6 @@
         <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
         <div class="c7-mode-name">SOLO</div>
         <div class="c7-mode-meta"><span><b>0&ndash;5</b> BOTS</span><span><b>6</b> PLAYERS MAX</span></div>
-
-        <label class="c7-name">
-          <span>YOUR NAME</span>
-          <input id="nameInput" maxlength="14" placeholder="Guest" autocomplete="off" spellcheck="false" />
-        </label>
 
         <button type="button" class="c7-deploy" id="hostBtn">
           <span>DEPLOY<small>CREATE ROOM</small></span>
@@ -254,6 +257,88 @@
       </div>
       <p class="c7-info-note">On mobile: landscape, joystick on the left, look on the right, throw button at the bottom right.</p>
       <p class="c7-info-note">Radio: &ldquo;Deck the Halls&rdquo; (The United States Air Force Band), &ldquo;We Wish You a Merry Christmas&rdquo;, &ldquo;Go Tell It on the Mountain&rdquo; and &ldquo;Joy to the World&rdquo; (The United States Navy Band) are public-domain recordings; &ldquo;Jingle Bells&rdquo;, &ldquo;Angels We Have Heard on High&rdquo;, &ldquo;Dance of the Sugar Plum Fairy&rdquo;, &ldquo;Silent Night&rdquo;, &ldquo;It Came Upon a Midnight Clear&rdquo; and &ldquo;Holiday Weasel&rdquo; by Kevin MacLeod (incompetech.com), CC BY 4.0. Skip with N, play/pause with P.</p>
+    </div>
+  </div>
+
+  <div id="friendsPanel" class="c7-info hidden" role="dialog" aria-modal="true" aria-labelledby="friendsTitle">
+    <div class="c7-info-card c7-friends-card">
+      <header class="c7-info-head">
+        <div>
+          <small id="friendsOwner">SQUAD &middot; NO ACCOUNT</small>
+          <h2 id="friendsTitle">FRIENDS</h2>
+        </div>
+        <button class="c7-gear" id="friendsClose" aria-label="Close">&times;</button>
+      </header>
+
+      <form class="c7-friends-add" id="friendForm">
+        <input id="friendName" maxlength="14" placeholder="FRIEND'S NAME" autocomplete="off" spellcheck="false" />
+        <button type="submit">ADD</button>
+      </form>
+
+      <div class="c7-friends-list" id="friendsList"></div>
+      <p class="c7-info-note" id="friendsEmpty">Nobody on the list yet. Add a name once &mdash; it stays on your account for the next invite.</p>
+
+      <div class="c7-friends-invite">
+        <div>
+          <b>INVITE</b>
+          <span id="friendsRoomHint">Deploy a room, then the invite carries the code.</span>
+        </div>
+        <button type="button" id="friendsInvite">COPY INVITE</button>
+      </div>
+
+      <div class="c7-friends-join">
+        <span>JOIN A FRIEND'S ROOM</span>
+        <input id="friendsCode" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false" />
+        <button type="button" id="friendsJoin">JOIN</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="accountPanel" class="c7-info hidden" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+    <div class="c7-info-card c7-account-card">
+      <header class="c7-info-head">
+        <div>
+          <small>SNOWDOWN &middot; ACCOUNT</small>
+          <h2 id="accountTitle">SIGN IN</h2>
+        </div>
+        <button class="c7-gear" id="accountClose" aria-label="Close">&times;</button>
+      </header>
+
+      <div id="authSignedOut" class="c7-auth">
+        <div class="c7-auth-tabs" role="tablist" aria-label="Account">
+          <button type="button" class="c7-auth-tab is-on" data-auth-mode="in" role="tab" aria-selected="true">SIGN IN</button>
+          <button type="button" class="c7-auth-tab" data-auth-mode="up" role="tab" aria-selected="false">CREATE ACCOUNT</button>
+        </div>
+
+        <form class="c7-auth-form" id="signInForm">
+          <label><span>USERNAME OR EMAIL</span><input id="signInId" maxlength="60" autocomplete="username" spellcheck="false" /></label>
+          <label><span>PASSWORD</span><input id="signInPass" type="password" maxlength="72" autocomplete="current-password" /></label>
+          <p class="c7-auth-error" id="signInError" role="alert"></p>
+          <button type="submit" class="c7-auth-submit">SIGN IN</button>
+        </form>
+
+        <form class="c7-auth-form hidden" id="signUpForm">
+          <label><span>USERNAME</span><input id="signUpName" maxlength="14" autocomplete="username" spellcheck="false" placeholder="SNOWMAN" /></label>
+          <label><span>EMAIL</span><input id="signUpEmail" type="email" maxlength="80" autocomplete="email" spellcheck="false" placeholder="you@example.com" /></label>
+          <label><span>PASSWORD</span><input id="signUpPass" type="password" maxlength="72" autocomplete="new-password" placeholder="6+ CHARACTERS" /></label>
+          <p class="c7-auth-error" id="signUpError" role="alert"></p>
+          <button type="submit" class="c7-auth-submit">CREATE ACCOUNT</button>
+        </form>
+
+        <p class="c7-info-note">Friends need an account: your list, your name and your invitations live on it.</p>
+      </div>
+
+      <div id="authSignedIn" class="c7-auth hidden">
+        <div class="c7-auth-me">
+          <span class="c7-auth-av" id="authAvatar">?</span>
+          <div><b id="authName">PLAYER</b><small id="authEmail">you@example.com</small></div>
+        </div>
+        <div class="c7-auth-stats">
+          <div><b id="authFriendCount">0</b><span>FRIENDS</span></div>
+          <div><b id="authSince">2026</b><span>MEMBER SINCE</span></div>
+        </div>
+        <button type="button" class="c7-auth-submit c7-auth-out" id="signOutBtn">SIGN OUT</button>
+      </div>
     </div>
   </div>
 
