@@ -2278,9 +2278,12 @@ export function createCharacter(colorIdx, look) {
     while (dYaw > Math.PI) dYaw -= Math.PI * 2;
     while (dYaw < -Math.PI) dYaw += Math.PI * 2;
     state.yawPrev = yaw;
-    const turnVel = dt > 0.0001 ? dYaw / dt : 0;
+    // Networked yaw arrives in steps, so a raw dYaw/dt spikes on every packet
+    // and throws the whole body sideways. Clamp it and the lean stays a lean.
+    const rawTurn = dt > 0.0001 ? dYaw / dt : 0;
+    const turnVel = Math.max(-2.6, Math.min(2.6, rawTurn));
     state.turnVel += (turnVel - state.turnVel) * Math.min(1, dt * 6);
-    const lean = Math.max(-1, Math.min(1, state.turnVel * 0.10));
+    const lean = Math.max(-0.35, Math.min(0.35, state.turnVel * 0.10));
 
     root.rotation.y = yaw;
     headGroup.rotation.x = Math.max(-0.5, Math.min(0.5, pitch * 0.6));

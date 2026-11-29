@@ -3691,6 +3691,7 @@ function handleEvent(msg) {
 
   if (msg.t === 'roundLive') {
     G.phase = 'live';
+    replay.clear();
     G.round = Math.max(1, Number(msg.round) || G.round);
     hideRoundIntro();
     hideLineup();
@@ -5119,9 +5120,13 @@ onResize();
 // Instant replay: records the last ~20 s and plays it back from other angles
 // ---------------------------------------------------------------------------
 const replay = createReplay({
-  scene, camera, G, effects, viewmodel, teamColorIdx, teamLook,
+  getScene: () => scene, getCanvas: () => renderer.domElement,
+  getRenderer: () => renderer,
+  makeThumbTarget: (size) => new THREE.WebGLRenderTarget(size, size),
+  camera, G, effects, viewmodel, teamColorIdx, teamLook,
   getSelfLook: () => settings.look,
   getSelfTeam: () => G.selfTeam || '',
+  terrainAt: (x, z) => terrainHeight(x, z),
   canUse: () => replayOwner
 });
 refreshReplayOwner();
@@ -5160,6 +5165,7 @@ function loop(fixedDt) {
     updateWhiteout(worldDt);
     G.zone = liveZone;
     post.render(scene, camera, elapsed);
+    replay.afterRender();
     return;
   }
 
