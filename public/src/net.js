@@ -1,7 +1,7 @@
 // Multiplayer transport: WebRTC data channels via PeerJS, host-authoritative.
 // Works on any static host (Vercel) because only a public signalling service is used.
 import { GameSim } from '../shared/sim.js';
-import { TEAM_WIN_SCORE } from '../shared/world.js';
+import { ROUND_WIN_SCORE, ROUNDS_TO_WIN } from '../shared/world.js';
 
 const PeerCtor = (...args) => new window.Peer(...args);
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -79,23 +79,58 @@ function friendly(err) {
 // Host
 // ---------------------------------------------------------------------------
 export class HostSession {
-  constructor({ name, bots = 3, look = null, onState, onEvent, onRoster, onError, onClosed }) {
+  constructor({ name, look = null, teamSize = 5, mode = 'team', map = null, roomCode = null, onState, onEvent, onRoster, onError, onClosed, onVote }) {
     this.isHost = true;
     this.look = look;
+    this.teamSize = teamSize;
+    this.mode = mode;
+    this.map = map;
+    this.requestedCode = roomCode ? String(roomCode).trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) : null;
+    this.lobby = null;
     this.selfId = 'host';
-    this.handlers = { onState, onEvent, onRoster, onError, onClosed };
+    this.handlers = { onState, onEvent, onRoster, onError, onClosed, onVote };
     this.connections = new Map();
     this.peer = null;
     this.code = null;
     this.closed = false;
     this.lastState = 0;
 
-    this.sim = new GameSim({ botCount: bots, onEvent: (msg) => this.handleSimEvent(msg) });
+    this.sim = new GameSim({ onEvent: (msg) => this.handleSimEvent(msg), teamSize });
     this.sim.addPlayer('host', name, look);
     this.handlers.onRoster?.(this.sim.roster());
   }
 
+  wirePeer(peer) {
+    peer.on('connection', (conn) => this.acceptConnection(conn));
+    peer.on('error', (err) => {
+      if (err?.type === 'network' || err?.type === 'server-error') {
+        this.handlers.onError?.(friendly(err));
+      }
+    });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch {} });
+  }
+
   async start() {
+    // A map vote can hand the party a brand-new code before the page reloads;
+    // hosting that exact code lets every rider reconnect to the new snow.
+    // The old page's PeerJS id can take a moment to disappear, so retry it.
+    if (this.requestedCode) {
+      let last = null;
+      for (let attempt = 0; attempt < 7; attempt++) {
+        try {
+          const peer = await openPeer('sbw-' + this.requestedCode);
+          this.peer = peer;
+          this.code = this.requestedCode;
+          this.wirePeer(peer);
+          return this.code;
+        } catch (err) {
+          last = err;
+          if (err?.type !== 'unavailable-id' || attempt === 6) break;
+          await new Promise((resolve) => setTimeout(resolve, 700));
+        }
+      }
+      throw new Error(friendly(last));
+    }
     let lastErr = null;
     for (let attempt = 0; attempt < 4; attempt++) {
       const code = makeCode(5);
@@ -103,13 +138,7 @@ export class HostSession {
         const peer = await openPeer('sbw-' + code);
         this.peer = peer;
         this.code = code;
-        peer.on('connection', (conn) => this.acceptConnection(conn));
-        peer.on('error', (err) => {
-          if (err?.type === 'network' || err?.type === 'server-error') {
-            this.handlers.onError?.(friendly(err));
-          }
-        });
-        peer.on('disconnected', () => { try { peer.reconnect(); } catch {} });
+        this.wirePeer(peer);
         return code;
       } catch (err) {
         lastErr = err;
@@ -119,12 +148,25 @@ export class HostSession {
     throw new Error(friendly(lastErr));
   }
 
+  broadcast(msg) {
+    for (const [, conn] of this.connections) {
+      if (conn.open) { try { conn.send(msg); } catch {} }
+    }
+  }
+
+  // The lobby snapshot travels in the welcome message and in every phase
+  // change, so a rider who joins mid-search sees the same countdown and vote.
+  setLobby(state) {
+    this.lobby = state && typeof state === 'object' ? state : null;
+    if (this.lobby) this.broadcast({ t: 'lobby', ...this.lobby });
+  }
+
   acceptConnection(conn) {
     if (this.closed) { try { conn.close(); } catch {} return; }
     const humans = [...this.sim.players.values()].filter(p => !p.bot).length;
-    if (humans >= 8) {
+    if (humans >= this.sim.botCount) {
       conn.on('open', () => {
-        try { conn.send({ t: 'full' }); } catch {}
+        try { conn.send({ t: 'full', max: this.sim.botCount }); } catch {}
         setTimeout(() => { try { conn.close(); } catch {} }, 250);
       });
       return;
@@ -141,8 +183,13 @@ export class HostSession {
           id: conn.peer,
           name,
           players: this.sim.roster(),
-          winScore: TEAM_WIN_SCORE,
-          bots: this.sim.botCount
+          winScore: ROUND_WIN_SCORE,
+          roundsToWin: ROUNDS_TO_WIN,
+          bots: this.sim.botCount,
+          teamSize: this.teamSize,
+          mode: this.mode,
+          map: this.map,
+          lobby: this.lobby
         });
         conn.send({ t: 'state', ...this.sim.snapshot() });
       } catch (e) { console.error(e); }
@@ -156,6 +203,8 @@ export class HostSession {
       else if (msg.t === 'throw') this.sim.throwBall(id, msg.seq, msg.o, msg.v);
       else if (msg.t === 'respawn') this.sim.requestRespawn(id);
       else if (msg.t === 'arm') this.sim.armWhiteout();
+      else if (msg.t === 'rematch') this.sim.startNewMatch();
+      else if (msg.t === 'vote') this.handlers.onVote?.(id, String(msg.map || ''));
       else if (msg.t === 'ping') {
         try { conn.send({ t: 'pong', ts: msg.ts }); } catch {}
       }
@@ -172,6 +221,8 @@ export class HostSession {
   }
 
   handleSimEvent(msg) {
+    // Bots announce themselves while GameSim is still being constructed.
+    if (!this.sim) return;
     // Forward events to guests (they apply their own FX)
     for (const [, conn] of this.connections) {
       if (conn.open) {
@@ -203,7 +254,9 @@ export class HostSession {
   input(msg) { this.sim.setInput('host', msg); }
   throwBall(seq, o, v) { this.sim.throwBall('host', seq, o, v); }
   respawn() { this.sim.requestRespawn('host'); }
-  armWhiteout() { return this.sim.armWhiteout(); }
+  armMatch() { return this.sim.armMatch(); }
+  armWhiteout() { return this.sim.armMatch(); }
+  rematch() { return this.sim.startNewMatch(); }
   ping() { return 0; }
 
   close() {
@@ -231,6 +284,10 @@ export class GuestSession {
     this.lastPing = 0;
     this.lastPingSent = 0;
     this.closed = false;
+    this.mode = 'team';
+    this.teamSize = 5;
+    this.map = null;
+    this.lobby = null;
   }
 
   async start() {
@@ -266,7 +323,7 @@ export class GuestSession {
         if (msg.t === 'full') {
           done = true;
           clearTimeout(timer);
-          reject(new Error('Room is full (max. 8 players).'));
+          reject(new Error(`Room is full (max. ${Number(msg.max) || 10} players).`));
           return;
         }
         this.onData(msg);
@@ -284,8 +341,15 @@ export class GuestSession {
     const w = await welcome;
 
     this.selfId = w.id;
+    this.mode = w.mode || 'team';
+    this.teamSize = Number(w.teamSize) || 5;
+    this.map = w.map || null;
+    this.lobby = w.lobby || null;
     this.handlers.onRoster?.(w.players || []);
-    this.handlers.onReady?.({ id: w.id, name: w.name, players: w.players, winScore: w.winScore });
+    this.handlers.onReady?.({
+      id: w.id, name: w.name, players: w.players, winScore: w.winScore,
+      mode: this.mode, teamSize: this.teamSize, map: this.map, lobby: this.lobby
+    });
 
     conn.on('close', () => {
       if (this.closed) return;
@@ -335,6 +399,14 @@ export class GuestSession {
 
   armWhiteout() {
     if (this.conn?.open) { try { this.conn.send({ t: 'arm' }); } catch {} }
+  }
+
+  rematch() {
+    if (this.conn?.open) { try { this.conn.send({ t: 'rematch' }); } catch {} }
+  }
+
+  vote(map) {
+    if (this.conn?.open) { try { this.conn.send({ t: 'vote', map: String(map || '') }); } catch {} }
   }
 
   ping() { return this.pingMs; }

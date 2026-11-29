@@ -13,7 +13,7 @@ läuft auf jedem Static-Host (Vercel, GitHub Pages, Netlify …).
 
 | | |
 |---|---|
-| **Ziel** | 15 Eliminierungen pro Runde |
+| **Ziel** | Best of 3: 10 Team-Eliminierungen gewinnen die Runde, 2 Runden den Match |
 | **Treffer** | Ein Körpertreffer schaltet den Gegner aus |
 | **Wurf** | Linksklick halten lädt die Wucht auf, loslassen wirft – währenddessen friert die Welt ein (Zeitlupe) |
 | **Zielhilfe** | Beim Aufladen zeigt eine gepunktete Bahn samt Aufschlagring die echte Flugkurve (Schwerkraft, Luftwiderstand, Wind) |
@@ -40,12 +40,22 @@ läuft auf jedem Static-Host (Vercel, GitHub Pages, Netlify …).
 
 ## Map wählen & Multiplayer
 
-Im Menü führt **DEPLOY SOLO** zu **CHOOSE YOUR MAP**: acht Maps mit eigenem
-Terrain, eigenen Spawns und eigener Deckung – Hütte und Teich (Pine Hollow),
+Im Menü führt **DEPLOY TEAM** zu **CHOOSE YOUR MAP**: acht Maps mit eigenem
+Terrain, eigenen Spawns und eigener Deckung. Jede Map ist mit 40 bis 60 Objekten
+zugebaut – Container, Kistenstapel, Fässer, Baumstämme, Schneezäune, Mauern und
+Felsbrocken bilden Gassen, Flanken und Sichtschutz. Die Arenen: Hütte und Teich (Pine Hollow),
 Gipfel mit Krater (Summit Scar), Halfpipe-Graben (Glacier Gully), dichter Waldrücken
 (Blackpine Ridge), großer Kicker (Launch Ridge), Eissee mit Schneefort (Frozen Fort),
-flaches Kistenlager (Crate Yard) und vier Terrassen (Terrace Steps). **DEPLOY SOLO** lädt
-die gewählte Map und startet dort.
+flaches Kistenlager (Crate Yard) und vier Terrassen (Terrace Steps). **DEPLOY TEAM** lädt
+die gewählte Map und öffnet dort das Match-Briefing.
+
+Jede Partie läuft als **Best of 3**: Das Briefing zeigt Map, Team und Ziel, danach
+startet die Runde nach einem kurzen Countdown. Eine Runde gewinnt, wer zuerst
+10 Team-Eliminierungen erreicht; nach 3:00 entscheidet der höhere Stand, bei
+Gleichstand der nächste Treffer (Sudden Death). Nach der Rundenpause folgt die
+nächste Runde mit frischem Score und neuem Countdown. Zwei Runden gewinnen den
+Match; im Ergebnis lässt sich direkt ein Rematch starten oder ins Menü gehen.
+Der Whiteout schrumpft während jeder Runde die sichere Zone.
 
 Die Spielerzahl pro Map wird ohne eigenen Server über den öffentlichen
 PeerJS-Broker verteilt: ein Browser pro Seite übernimmt die Registry, alle
@@ -76,7 +86,7 @@ beim ersten Registrieren in die neue Freundesliste.
 ## Tests
 
 ```bash
-node tools/test-round.mjs   # Wurf, Treffer, Kill, Respawn, Schutz, Ablehnungen
+node tools/test-round.mjs   # Countdown, Wurf, Treffer, Kill, Respawn, Schutz, Ablehnungen
 ```
 
 Der Test läuft die autoritative Simulation (`public/shared/sim.js`) ohne Browser

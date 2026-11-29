@@ -584,7 +584,8 @@ export function createWorld(renderer, quality = 'high') {
   scene.add(rocks, caps);
 
   // -------------------------------------------------------------------------
-  // Crates and snow walls: the cover the map is actually built from
+  // Cover props. Each part type is one InstancedMesh, so a map can carry 60
+  // objects without spending a draw call on every crate, post and rib.
   // -------------------------------------------------------------------------
   const propWood = new THREE.MeshStandardMaterial({
     map: makeWoodTexture(), roughness: 0.86, metalness: 0, envMapIntensity: 0.18
@@ -592,23 +593,102 @@ export function createWorld(renderer, quality = 'high') {
   const propWall = new THREE.MeshStandardMaterial({
     color: 0xe6f0f7, roughness: 0.93, metalness: 0, envMapIntensity: 0.3
   });
-  for (const o of OBSTACLES) {
-    if (o.kind === 'rock' || o.kind === 'cabin') continue;
-    const isWall = o.kind === 'wall';
-    const wood = isWall ? propWall : propWood;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d), wood);
-    body.position.set(o.x, o.y + o.h / 2, o.z);
-    body.rotation.y = o.rot || 0;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    scene.add(body);
+  const propMetal = new THREE.MeshStandardMaterial({
+    color: 0x8b98a4, roughness: 0.58, metalness: 0.5, envMapIntensity: 0.5
+  });
+  const propMetalDark = new THREE.MeshStandardMaterial({
+    color: 0x4c5763, roughness: 0.7, metalness: 0.4
+  });
+  const propBarrel = new THREE.MeshStandardMaterial({
+    color: 0x3f6b52, roughness: 0.72, metalness: 0.12, envMapIntensity: 0.2
+  });
+  const propLogWood = new THREE.MeshStandardMaterial({ color: 0x4b3626, roughness: 0.95 });
+  const propFence = new THREE.MeshStandardMaterial({ color: 0x5a4634, roughness: 0.92 });
 
-    const snow = new THREE.Mesh(new THREE.BoxGeometry(o.w + 0.1, 0.14, o.d + 0.1), snowCapMat);
-    snow.position.set(o.x, o.y + o.h + 0.05, o.z);
-    snow.rotation.y = body.rotation.y;
-    snow.castShadow = true;
-    scene.add(snow);
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const unitCylinder = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+
+  function instancedPart(geo, mat, parts) {
+    if (!parts.length) return;
+    const mesh = new THREE.InstancedMesh(geo, mat, parts.length);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parts.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, 0, p.rz || 0);
+      dummy.scale.set(p.sx, p.sy, p.sz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
   }
+
+  const ofKind = (kind) => OBSTACLES.filter(o => o.kind === kind);
+  const crates = ofKind('crate');
+  const snowWalls = ofKind('wall');
+  const drums = ofKind('barrel');
+  const containers = ofKind('container');
+  const logs = ofKind('log');
+  const fences = ofKind('fence');
+
+  // One box body, and one snow slab lying on top of it.
+  const blockPart = (o) => ({ x: o.x, y: o.y + o.h / 2, z: o.z, sx: o.w, sy: o.h, sz: o.d });
+  const capPart = (o, grow = 0.1) => ({
+    x: o.x, y: o.y + o.h + 0.05, z: o.z, sx: o.w + grow, sy: 0.14, sz: o.d + grow
+  });
+
+  // crates and snow walls
+  instancedPart(unitBox, propWood, crates.map(blockPart));
+  instancedPart(unitBox, propWall, snowWalls.map(blockPart));
+  instancedPart(unitBox, snowCapMat, [...crates, ...snowWalls].map(o => capPart(o)));
+
+  // fuel drums: waist-high cover you can throw over but not walk through
+  instancedPart(unitCylinder, propBarrel, drums.map(o => ({ x: o.x, y: o.y + o.h / 2, z: o.z, sx: o.w * 0.94, sy: o.h, sz: o.d * 0.94 })));
+  instancedPart(unitCylinder, propMetalDark, drums.map(o => ({ x: o.x, y: o.y + o.h * 0.62, z: o.z, sx: o.w * 1.02, sy: 0.1, sz: o.d * 1.02 })));
+  instancedPart(unitCylinder, snowCapMat, drums.map(o => ({ x: o.x, y: o.y + o.h + 0.02, z: o.z, sx: o.w * 0.92, sy: 0.12, sz: o.d * 0.92 })));
+
+  // freight containers: body, corrugation ribs, snow cap
+  instancedPart(unitBox, propMetal, containers.map(blockPart));
+  const ribs = [];
+  for (const o of containers) {
+    const count = Math.max(2, Math.round(o.w / 1.4));
+    for (let i = 0; i < count; i++) {
+      ribs.push({
+        x: o.x - o.w / 2 + ((i + 0.5) / count) * o.w,
+        y: o.y + o.h / 2, z: o.z,
+        sx: 0.16, sy: o.h * 0.94, sz: o.d + 0.12
+      });
+    }
+  }
+  instancedPart(unitBox, propMetalDark, ribs);
+  instancedPart(unitBox, snowCapMat, containers.map(o => capPart(o, 0.15)));
+
+  // fallen trunks with a snow crest
+  instancedPart(unitCylinder, propLogWood, logs.map(o => ({
+    x: o.x, y: o.y + o.d / 2, z: o.z, sx: o.d, sy: o.w, sz: o.d, rz: Math.PI / 2
+  })));
+  instancedPart(unitBox, snowCapMat, logs.map(o => ({
+    x: o.x, y: o.y + o.d * 0.86, z: o.z, sx: o.w * 0.96, sy: 0.12, sz: o.d * 0.78
+  })));
+
+  // snow fences: posts, rails, snow crest
+  const fencePosts = [];
+  const fenceRails = [];
+  for (const o of fences) {
+    const count = Math.max(2, Math.round(o.w / 1.7));
+    for (let i = 0; i < count; i++) {
+      fencePosts.push({ x: o.x - o.w / 2 + ((i + 0.5) / count) * o.w, y: o.y + o.h / 2, z: o.z, sx: 0.16, sy: o.h, sz: 0.16 });
+    }
+    for (const t of [0.42, 0.85]) {
+      fenceRails.push({ x: o.x, y: o.y + o.h * t, z: o.z, sx: o.w, sy: 0.11, sz: 0.09 });
+    }
+  }
+  instancedPart(unitBox, propFence, fencePosts);
+  instancedPart(unitBox, propFence, fenceRails);
+  instancedPart(unitBox, snowCapMat, fences.map(o => ({
+    x: o.x, y: o.y + o.h + 0.03, z: o.z, sx: o.w, sy: 0.14, sz: 0.24
+  })));
 
   // -------------------------------------------------------------------------
   // Cabin

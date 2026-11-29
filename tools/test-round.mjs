@@ -11,7 +11,7 @@ function check(name, ok, detail = '') {
 }
 
 const events = [];
-const sim = new GameSim({ botCount: 0, onEvent: (m) => events.push(m) });
+const sim = new GameSim({ fillBots: false, onEvent: (m) => events.push(m) });
 sim.addPlayer('a', 'Shooter');
 sim.addPlayer('b', 'Target');
 
@@ -27,6 +27,15 @@ a.lastThrow = 0;
 
 const t0 = Date.now();
 const dt = 1 / 60;
+let now = t0;
+
+// A round only accepts throws once its deployment countdown has finished.
+check('match armed', sim.armMatch(t0) === true);
+for (let i = 0; i < 400 && sim.phase === 'countdown'; i++) {
+  now += dt * 1000;
+  sim.step(dt, now);
+}
+check('round goes live after countdown', sim.phase === 'live', `phase=${sim.phase}`);
 
 // --- 1. a legal throw spawns a projectile -------------------------------
 // aim at the chest, compensating for the height difference and gravity
@@ -39,12 +48,11 @@ function chestAim(shooter, victim) {
 
 const origin = [0, a.pos.y + 1.45, -0.5];
 const velocity = chestAim(a, b);
-const accepted = sim.throwBall('a', 1, origin, velocity, t0);
+const accepted = sim.throwBall('a', 1, origin, velocity, now);
 check('throw accepted at the right position', accepted === true);
 check('projectile spawned', sim.projectiles.length === 1);
 
 // --- 2. the ball hits and kills in one hit -------------------------------
-let now = t0;
 for (let i = 0; i < 60 && !b.dead; i++) {
   now += dt * 1000;
   sim.step(dt, now);
@@ -92,6 +100,37 @@ check('second hit kills again', events.slice(eventsBefore).some((e) => e.t === '
 check('kills accumulate', a.kills === 2, `kills=${a.kills}`);
 check('shooter stayed alive', a.dead === false);
 check('eye height matches model', Math.abs(PLAYER.eye - 1.62) < 0.001);
+
+// --- 6. 5 v 5: humans take a bot's slot, every free slot is a bot --------
+const roomEvents = [];
+const room = new GameSim({ onEvent: (m) => roomEvents.push(m) });
+const size = (t) => [...room.players.values()].filter((p) => p.team === t).length;
+check('empty room is 5 v 5 bots', room.players.size === 10 && size('red') === 5 && size('blue') === 5,
+  `${size('red')} vs ${size('blue')} of ${room.players.size}`);
+for (let i = 0; i < 6; i++) room.addPlayer('h' + i, 'Human' + i);
+check('six humans still fit 5 v 5', room.players.size === 10 && size('red') === 5 && size('blue') === 5);
+check('humans spread across both teams',
+  room.teamCount('red').humans === 3 && room.teamCount('blue').humans === 3);
+room.removePlayer('h0');
+check('a leaving human is replaced by a bot',
+  room.players.size === 10 && room.teamCount('red').humans + room.teamCount('blue').humans === 5);
+
+// --- 7. kills pay points and the round ends with a podium ---------------
+const fighter = room.players.get('h1');
+const victim = [...room.players.values()].find((p) => p.bot && p.team !== fighter.team);
+room.phase = 'live';
+room.teamScores = { red: 0, blue: 0 };
+fighter.kills = 0;
+room.registerHit(fighter, victim, { x: victim.pos.x, y: victim.pos.y + 1, z: victim.pos.z }, Date.now());
+check('a hit pays kill points', fighter.points === 10 && fighter.kills === 1, `points=${fighter.points}`);
+room.teamScores[fighter.team] = 9;
+victim.dead = false;
+victim.spawnProtect = 0;
+room.registerHit(fighter, victim, { x: victim.pos.x, y: victim.pos.y + 1, z: victim.pos.z }, Date.now());
+const end = roomEvents.find((e) => e.t === 'roundEnd');
+check('round end carries a podium', !!end && Array.isArray(end.top) && end.top[0].id === fighter.id,
+  end?.top?.map((p) => p.k).join(',') || 'none');
+check('winning the round pays a bonus', fighter.points >= 50, `points=${fighter.points}`);
 
 console.log(`\n${failures === 0 ? 'ALL CHECKS PASSED' : failures + ' CHECK(S) FAILED'}`);
 process.exit(failures === 0 ? 0 : 1);

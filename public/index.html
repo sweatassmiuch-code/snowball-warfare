@@ -14,6 +14,8 @@
 <meta name="theme-color" content="#102b35" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%84%3C/text%3E%3C/svg%3E" />
 <link rel="preload" as="image" href="./assets/map-arena.jpg" />
+<link rel="preload" as="image" href="./assets/Schneesballwurf%20im%20Beanie-Silhouettenstil.png" />
+<link rel="preload" as="image" href="./assets/avatar-rider.jpg" />
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/knewave-400.woff2" crossorigin />
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/dm-sans-var.woff2" crossorigin />
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/anton-400.woff2" crossorigin />
@@ -22,11 +24,15 @@
 </head>
 <body>
 <div id="loading" class="loading" role="status" aria-live="polite">
-  <div class="loading-card">
-    <div class="loading-brand"><i>&#10052;</i>SNOWDOWN</div>
-    <div class="loading-track"><i id="loadingBar"></i></div>
-    <div id="loadingText">LOADING THE MOUNTAIN&hellip;</div>
-    <div class="loading-sub">Fresh snow &middot; eight maps &middot; radio</div>
+  <div class="ld-grid">
+    <div class="ld-copy"><div class="ld-brand">SNOWDOWN</div></div>
+    <div class="ld-art" aria-hidden="true"><img src="./assets/Schneesballwurf%20im%20Beanie-Silhouettenstil.png" alt="" draggable="false" /></div>
+    <div class="ld-foot">
+      <div class="ld-row"><span id="loadingText">PREPARING THE MOUNTAIN</span><b id="loadingPct">LOADING</b></div>
+      <div class="ld-track"><i id="loadingBar"></i></div>
+      <p class="ld-tip">One clean hit ends the round. Find your line.</p>
+    </div>
+    <span class="ld-dot" aria-hidden="true"></span>
   </div>
 </div>
 <canvas id="game"></canvas>
@@ -34,9 +40,10 @@
 
 <!-- ===================== RADIO ===================== -->
 <div id="radio" aria-label="Radio">
-  <button type="button" class="radio-btn" id="radioPrev" aria-label="Previous track" title="Previous track">&#9198;</button>
+  <button type="button" class="radio-btn radio-toggle" id="radioToggle" aria-label="Show radio" aria-expanded="true" title="Show / hide the radio">&#9834;</button>
+  <button type="button" class="radio-btn radio-skip" id="radioPrev" aria-label="Previous track" title="Previous track">&#8249;&#8249;</button>
   <button type="button" class="radio-btn radio-play" id="radioPlay" aria-label="Play" title="Play / pause (P)">&#9654;</button>
-  <button type="button" class="radio-btn" id="radioNext" aria-label="Next track" title="Next track (N)">&#9197;</button>
+  <button type="button" class="radio-btn radio-skip" id="radioNext" aria-label="Next track" title="Next track (N)">&#8250;&#8250;</button>
   <div class="radio-meta">
     <span class="radio-title" id="radioTitle">&mdash;</span>
     <span class="radio-artist" id="radioArtist">The United States Air Force Band</span>
@@ -49,16 +56,59 @@
   <div id="topbar">
     <div class="chip"><span class="dot-live"></span><span id="onlineCount">1</span>&nbsp;ONLINE</div>
     <div class="chip" id="pingChip"><span id="pingVal">0</span>&nbsp;ms</div>
+    <div class="chip points-chip" id="pointsChip" title="Snowz — spend them in the shop"><span class="label">SNOWZ</span><b id="pointsVal">0</b></div>
     <div class="chip perf hidden" id="perfChip" title="Toggle FPS display with F"><span class="label">FPS</span><b id="fpsVal">–</b><span id="fpsScale" class="tiny">1.00×</span></div>
     <div class="grow"></div>
     <button class="chip action" id="muteBtn">SOUND&nbsp;ON</button>
     <button class="chip action" id="menuBtn">MENU</button>
   </div>
 
-  <div id="teamHud" class="team-hud hidden" role="status" aria-live="polite">
-    <span class="team-side red" id="teamRed"><i></i><b>RED</b><em id="redScore">0</em></span>
-    <span class="team-vs">VS</span>
-    <span class="team-side blue" id="teamBlue"><em id="blueScore">0</em><b>BLUE</b><i></i></span>
+  <div id="teamHud" class="team-hud hidden">
+    <div class="team-roundline">
+      <span id="roundLabel">ROUND 1 / 3</span>
+      <i></i>
+      <span id="phaseLabel">DEPLOYMENT</span>
+      <i></i>
+      <span id="roundClock">3:00</span>
+      <span id="roundWins">ROUNDS 0 – 0</span>
+    </div>
+    <div class="team-scoreline">
+      <span class="team-side red" id="teamRed"><i></i><b>RED</b><em id="redScore">0</em></span>
+      <span class="team-vs">VS</span>
+      <span class="team-side blue" id="teamBlue"><em id="blueScore">0</em><b>BLUE</b><i></i></span>
+    </div>
+    <span class="team-caption" id="teamCaption">TEAM KILLS &middot; 5 VS 5</span>
+  </div>
+
+  <div id="roundIntro" class="round-intro hidden" aria-live="assertive">
+    <span class="ri-kicker" id="riKicker">ROUND 1</span>
+    <b id="riCount">3</b>
+    <span class="ri-sub" id="riSub">RED VS BLUE · 5 VS 5 · FIRST TO 10</span>
+  </div>
+
+  <div id="lineup" class="lineup hidden" aria-live="assertive" aria-hidden="true">
+    <div class="lineup-split" aria-hidden="true"></div>
+    <div class="lineup-beam" aria-hidden="true"></div>
+    <header class="lineup-head">
+      <span id="lineupKicker">TEAM BATTLE &middot; 5 VS 5</span>
+      <h2>TEAM LINEUP</h2>
+      <span id="lineupRound">ROUND 1</span>
+    </header>
+    <div class="lineup-arena">
+      <section class="lineup-side red" aria-label="Red team">
+        <div class="lineup-side-head"><span>RED TEAM</span><b id="lineupRed">0</b></div>
+        <div class="lineup-roster" id="lineupRedRoster"></div>
+      </section>
+      <div class="lineup-center">
+        <span class="lineup-vs">VS</span>
+        <span class="lineup-timer"><b id="lineupCount">4</b>GET READY</span>
+      </div>
+      <section class="lineup-side blue" aria-label="Blue team">
+        <div class="lineup-side-head"><span>BLUE TEAM</span><b id="lineupBlue">0</b></div>
+        <div class="lineup-roster" id="lineupBlueRoster"></div>
+      </section>
+    </div>
+    <footer class="lineup-foot"><span>FIRST TO 10 KILLS</span><span id="lineupFormat">TEAM BATTLE &middot; 5 VS 5</span></footer>
   </div>
 
   <div id="whiteoutHud" class="whiteout-hud hidden" role="status" aria-live="polite">
@@ -104,14 +154,50 @@
   <div id="toast"></div>
 </div>
 
+<section id="matchmaking" class="matchmaking hidden" role="dialog" aria-modal="true" aria-labelledby="mmTitle" aria-live="polite">
+  <div class="mm-sky" aria-hidden="true"></div>
+  <div class="mm-hills" aria-hidden="true"></div>
+  <div class="mm-flakes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <header class="mm-head">
+    <h2 id="mmTitle">Finding room...</h2>
+    <p id="mmSub">Estimated wait time 15s</p>
+    <div class="mm-count hidden" id="mmCount">1 / 2 PLAYERS</div>
+  </header>
+  <div class="mm-character" aria-hidden="true">
+    <span class="mm-shadow"></span>
+    <img id="mmChar" alt="" draggable="false" />
+  </div>
+  <div class="mm-room hidden" id="mmRoom">
+    <span>ROOM CODE</span>
+    <b id="mmCode">-----</b>
+    <button type="button" id="mmCopy">COPY INVITE</button>
+  </div>
+  <button type="button" id="mmCancel" class="mm-cancel">CANCEL</button>
+  <span class="mm-mode hidden" id="mmMode">1 VS 1</span>
+</section>
+
+<section id="mapVote" class="map-vote hidden" role="dialog" aria-modal="true" aria-labelledby="mvTitle" aria-live="polite">
+  <div class="mv-bg" aria-hidden="true"></div>
+  <header class="mv-head">
+    <span class="mv-kicker">ROOM FOUND &middot; <b id="mvMode">2 VS 2</b></span>
+    <h2 id="mvTitle">CHOOSE THE MAP</h2>
+    <p><b id="mvTimer">10</b> SECONDS &middot; MAJORITY WINS</p>
+  </header>
+  <div class="mv-cards" id="mvCards"></div>
+  <footer class="mv-foot">
+    <span id="mvHint">Vote for the snow you want to fight on.</span>
+    <span id="mvVotes">0 / 4 VOTES</span>
+  </footer>
+</section>
+
 <!-- ===================== SCOREBOARD ===================== -->
 <div id="scoreboard" class="overlay-panel hidden">
   <div class="panel score-panel">
     <div class="panel-head">
       <span>SCOREBOARD</span>
-      <span class="tiny" id="scoreGoal">FIRST TO 30 TEAM ELIMINATIONS</span>
+      <span class="tiny" id="scoreGoal">5 VS 5 · BEST OF 3 · FIRST TO 10</span>
     </div>
-    <div class="score-head"><span>#</span><span>PLAYER</span><span>K</span><span>D</span></div>
+    <div class="score-head"><span>#</span><span>PLAYER</span><span>K</span><span>D</span><span>SNOWZ</span></div>
     <div id="scoreRows"></div>
   </div>
 </div>
@@ -123,25 +209,38 @@
   <div class="c7-flurry" aria-hidden="true"><i></i><i></i></div>
 
   <header class="c7-nav">
-    <div class="c7-wordmark"><i>&#10052;</i> SNOWDOWN</div>
-    <nav class="c7-tabs" aria-label="Main menu">
-      <button type="button" class="c7-tab is-on" data-menu-tab="play">PLAY</button>
-      <button type="button" class="c7-tab" data-menu-tab="friends">FRIENDS <b id="friendsBadge">0</b></button>
-      <button type="button" class="c7-tab" data-menu-tab="look">LOOK <b>NEW</b></button>
-      <button type="button" class="c7-tab" data-menu-tab="modes">MODES</button>
-      <button type="button" class="c7-tab" data-menu-tab="options">OPTIONS</button>
-      <button type="button" class="c7-tab" data-menu-tab="info">INFO</button>
-    </nav>
-    <div class="c7-nav-right">
-      <button type="button" class="c7-profile" id="profileBtn" aria-haspopup="dialog" aria-controls="accountPanel" aria-label="Account">
-        <span class="c7-profile-av" id="profileAvatar">
-          <i id="profileInitial" aria-hidden="true"></i>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.4a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Zm0 1.8c-3.9 0-7 2.2-7 5v1.4h14V19c0-2.8-3.1-5-7-5Z"/></svg>
-        </span>
-        <span class="c7-profile-text"><b id="profileName">SIGN IN</b><small id="profileSub">NO ACCOUNT</small></span>
+    <div class="c7-nav-left">
+      <div class="c7-wordmark"><i>&#10052;</i> SNOWDOWN</div>
+      <button type="button" class="c7-menu-btn" id="optionsBtn" aria-haspopup="dialog" aria-controls="optionsPanel">
+        <span class="c7-burger" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="c7-menu-label">MENU</span>
+        <kbd>ESC</kbd>
       </button>
-      <span class="c7-players" title="Players"><i>&#128101;</i><b>1</b></span>
-      <button type="button" class="c7-menu-btn" id="optionsBtn" aria-haspopup="dialog" aria-controls="optionsPanel">MENU <i>&#9776;</i></button>
+      <button type="button" class="c7-avatar" id="profileBtn" aria-haspopup="dialog" aria-controls="accountPanel" aria-label="Account">
+        <img id="profileFace" src="./assets/avatar-rider.jpg" alt="" draggable="false" />
+        <i class="c7-avatar-initial" id="profileInitial" aria-hidden="true"></i>
+        <span class="c7-avatar-dot" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="c7-icon-btn" data-menu-tab="friends" aria-label="Friends" aria-haspopup="dialog" aria-controls="friendsPanel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 20v-1.7a4.1 4.1 0 0 0-4.1-4.1H6.6a4.1 4.1 0 0 0-4.1 4.1V20"/><circle cx="9.1" cy="7.2" r="3.5"/><path d="M17.2 4.2a3.5 3.5 0 0 1 0 6.6M21.5 20v-1.7a4.1 4.1 0 0 0-3.1-4"/></svg>
+      </button>
+    </div>
+    <div class="c7-nav-right">
+      <span class="c7-coins" title="Snowz" id="menuCoinsWrap"><i>&#10052;</i><b id="menuCoins">0</b><em>SNOWZ</em></span>
+      <nav class="c7-tabs" aria-label="Main menu">
+        <button type="button" class="c7-tab is-on" data-menu-tab="play">
+          <svg class="c7-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19.5h19L14 5.5l-3.6 6.3-2.3-3.2-5.6 10.9Z"/></svg><span>PLAY</span>
+        </button>
+        <button type="button" class="c7-tab" data-menu-tab="friends">
+          <svg class="c7-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 20v-1.7a4.1 4.1 0 0 0-4.1-4.1H6.6a4.1 4.1 0 0 0-4.1 4.1V20"/><circle cx="9.1" cy="7.2" r="3.5"/><path d="M17.2 4.2a3.5 3.5 0 0 1 0 6.6M21.5 20v-1.7a4.1 4.1 0 0 0-3.1-4"/></svg><span>FRIENDS</span> <b id="friendsBadge">0</b>
+        </button>
+        <button type="button" class="c7-tab" data-menu-tab="look">
+          <svg class="c7-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.4a2.1 2.1 0 1 1 2.1-2.1"/><path d="M12 8.4v2.5L2.8 16.6h18.4L12 10.9"/></svg><span>LOOK</span> <b>NEW</b>
+        </button>
+        <button type="button" class="c7-tab" data-menu-tab="shop">
+          <svg class="c7-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 8.2h12.8L19.5 20h-15L5.6 8.2Z"/><path d="M9.2 8.2V6.6a2.8 2.8 0 0 1 5.6 0v1.6"/></svg><span>SHOP</span>
+        </button>
+      </nav>
     </div>
   </header>
 
@@ -155,23 +254,23 @@
           <span>SHOES &middot; BEANIE &middot; JACKET &middot; GLOVES</span>
           <span id="lookSummary" class="c7-look-summary">Blue &middot; White &middot; Light</span>
           <i id="lookDots" class="c7-card-dots" aria-hidden="true"></i>
+          <span class="c7-look-cta">CUSTOMIZE <i aria-hidden="true">&#8594;</i></span>
         </span>
-        <i class="c7-card-arrow" aria-hidden="true">&#8594;</i>
       </button>
 
       <button type="button" class="c7-card c7-card-event" id="eventPlay">
         <span class="c7-card-tag">SEASON 01</span>
         <span class="c7-card-title">SNOWBALL<br />SHOWDOWN</span>
-        <span class="c7-card-foot">PLAY NOW <i aria-hidden="true">&#8599;</i></span>
+        <span class="c7-card-foot c7-season-cta"><b>PLAY NOW</b><i aria-hidden="true">&#8599;</i></span>
       </button>
 
       <div class="c7-mode">
-        <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
-        <div class="c7-mode-name">TEAM BATTLE</div>
-        <div class="c7-mode-meta"><span><b id="soloCount">1</b> PLAYING · RED VS BLUE</span></div>
+        <button type="button" class="c7-mode-head" id="modeBtn" aria-haspopup="dialog" aria-controls="modes"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></button>
+        <div class="c7-mode-name" id="modeName">TEAM BATTLE</div>
+        <div class="c7-mode-meta"><span><b id="modeFormat">5 VS 5</b> · <b id="soloCount">1</b> HUMAN ONLINE · RED VS BLUE</span></div>
 
         <button type="button" class="c7-deploy" id="hostBtn">
-          <span>DEPLOY TEAM<small>RED VS BLUE · PICK A MAP</small></span>
+          <span><span id="deployLabel">DEPLOY TEAM</span><small id="deploySub">RED VS BLUE · PICK A MAP</small></span>
           <i aria-hidden="true">&#8599;</i>
         </button>
         <div id="menuStatus" class="c7-status">Ready.</div>
@@ -204,16 +303,7 @@
         <option value="low">Low</option>
       </select>
     </label>
-    <label class="field">
-      <span>BOTS</span>
-      <select id="botsSel">
-        <option value="0">0</option>
-        <option value="2">2</option>
-        <option value="3" selected>3</option>
-        <option value="4">4</option>
-        <option value="5">5</option>
-      </select>
-    </label>
+    <p class="c7-opt-note">Matches are always 5 vs 5. Bots hold every free slot and step out the moment a real player joins, so the teams stay even.</p>
     <label class="slider">
       <span>MOUSE SENSITIVITY <b id="sensVal">1.0</b></span>
       <input id="sensRange" type="range" min="0.3" max="2.6" step="0.05" value="1" />
@@ -250,8 +340,9 @@
       </header>
       <div class="c7-info-grid">
         <div><b>01</b><span>ONE HIT</span><p>If you're hit, you're out. No reloading.</p></div>
-        <div><b>02</b><span>PICK A MAP</span><p>Choose a map, then ride solo against the bots.</p></div>
+        <div><b>02</b><span>DEPLOY</span><p>Pick a map and play a best-of-three team battle. First to 10 takes a round; two rounds win the match.</p></div>
         <div><b>03</b><span>THROW</span><p>Hold the mouse button or your finger, aim, release. The longer you hold, the harder the throw.</p></div>
+        <div><b>04</b><span>SNOWZ</span><p>Matches are 5 vs 5. Every hit, round win and match win pays Snowz &mdash; spend them on colours in the shop.</p></div>
       </div>
       <div class="c7-info-keys">
         <span><kbd>WASD</kbd> MOVE</span><span><kbd>SHIFT</kbd> SPRINT</span><span><kbd>CTRL</kbd> CROUCH</span><span><kbd>SPACE</kbd> JUMP</span><span><kbd>LMB</kbd> THROW</span><span><kbd>TAB</kbd> SCOREBOARD</span>
@@ -325,7 +416,7 @@
 
       <div id="authSignedIn" class="c7-auth hidden">
         <div class="c7-auth-me">
-          <span class="c7-auth-av" id="authAvatar">?</span>
+          <span class="c7-auth-av" id="authAvatar"><img id="authFace" alt="" draggable="false" /><i id="authInitial" aria-hidden="true">?</i></span>
           <div><b id="authName">PLAYER</b><small id="authEmail">you@example.com</small></div>
         </div>
         <div class="c7-auth-stats">
@@ -377,6 +468,90 @@
     </div>
   </div>
 
+  <section id="shop" class="shop hidden" role="dialog" aria-modal="true" aria-labelledby="shopToday">
+    <div class="shop-bg" aria-hidden="true"></div>
+    <header class="shop-head">
+      <div class="shop-today">
+        <b id="shopToday">TODAY</b>
+        <span>FRESH STOCK &middot; SNOWZ FROM MATCHES</span>
+      </div>
+      <div class="shop-head-right">
+        <span class="shop-wallet"><i aria-hidden="true">&#10052;</i><b id="shopCoins">0</b> SNOWZ</span>
+        <button type="button" class="shop-close" id="shopClose" aria-label="Close shop">&times;</button>
+      </div>
+    </header>
+    <div class="shop-body">
+      <section class="shop-section">
+        <h2 class="shop-label">SETS AND PACKS</h2>
+        <div id="shopSets" class="shop-sets"></div>
+      </section>
+      <section class="shop-section">
+        <h2 class="shop-label">ITEMS</h2>
+        <div id="shopItems" class="shop-items"></div>
+      </section>
+    </div>
+  </section>
+
+  <section id="modes" class="modes hidden" role="dialog" aria-modal="true" aria-labelledby="modesTitle">
+    <div class="modes-veil" aria-hidden="true"></div>
+    <div class="modes-card">
+      <header class="modes-head">
+        <div class="modes-title"><span>CHOOSE YOUR FORMAT</span><h2 id="modesTitle">GAME MODE</h2></div>
+        <button type="button" class="modes-close" id="modesClose" aria-label="Close game modes"><i aria-hidden="true">&#10005;</i></button>
+      </header>
+      <div class="modes-body">
+        <div class="modes-section"><span>RANKED</span><em>BOTS FILL EVERY FREE SLOT</em></div>
+        <div class="modes-grid">
+          <button type="button" class="mode-tile" data-mode="duel">
+            <span class="mode-tile-art" id="modeArtDuel">
+              <span class="mode-tile-figs" aria-hidden="true"></span>
+              <span class="mode-tile-badge">1V1</span>
+            </span>
+            <span class="mode-tile-copy">
+              <b>1V1 DUEL</b>
+              <small>1 VS 1 · HEAD TO HEAD</small>
+              <em>Invite one friend, or let a bot take the other side.</em>
+            </span>
+            <span class="mode-tile-check" aria-hidden="true">&#10003;</span>
+          </button>
+          <button type="button" class="mode-tile" data-mode="duo">
+            <span class="mode-tile-art" id="modeArtDuo">
+              <span class="mode-tile-figs" aria-hidden="true"></span>
+              <span class="mode-tile-badge">2V2</span>
+            </span>
+            <span class="mode-tile-copy">
+              <b>2V2 DUO</b>
+              <small>2 VS 2 · RIDE WITH A FRIEND</small>
+              <em>Your friend joins your side. Bots fill the two open slots.</em>
+            </span>
+            <span class="mode-tile-check" aria-hidden="true">&#10003;</span>
+          </button>
+          <button type="button" class="mode-tile" data-mode="team">
+            <span class="mode-tile-art" id="modeArtTeam">
+              <span class="mode-tile-figs" aria-hidden="true"></span>
+              <span class="mode-tile-badge">5V5</span>
+            </span>
+            <span class="mode-tile-copy">
+              <b>TEAM BATTLE</b>
+              <small>5 VS 5 · FULL SQUAD</small>
+              <em>The classic Snowdown team fight. Bots hold every open slot.</em>
+            </span>
+            <span class="mode-tile-check" aria-hidden="true">&#10003;</span>
+          </button>
+        </div>
+        <div class="modes-join">
+          <div><b>JOINING A FRIEND?</b><span>Type the room code from their invite.</span></div>
+          <input id="joinCode" maxlength="8" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" aria-label="Room code" />
+          <button type="button" id="joinBtn">JOIN ROOM</button>
+        </div>
+      </div>
+      <footer class="modes-foot">
+        <span id="modesHint">A friend or a bot fills the other side.</span>
+        <button type="button" id="modesPlay" class="modes-play">FIND MATCH <i aria-hidden="true">&#8594;</i></button>
+      </footer>
+    </div>
+  </section>
+
   <section id="parks" class="parks hidden" role="dialog" aria-modal="true" aria-labelledby="parksTitle">
     <div class="parks-bg" aria-hidden="true"></div>
     <div class="parks-veil" aria-hidden="true"></div>
@@ -393,11 +568,11 @@
         <div class="parks-name" id="parkPickName">CRATE YARD</div>
         <div class="parks-live"><b id="parkPickCount">0</b> PLAYING TEAM</div>
         <div class="c7-mode parks-mode">
-          <header class="c7-mode-head"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></header>
-          <div class="c7-mode-name">TEAM BATTLE</div>
-          <div class="c7-mode-meta"><span><b id="parkSoloCount">1</b> PLAYING · RED VS BLUE</span></div>
+          <button type="button" class="c7-mode-head" id="parkModeBtn" aria-haspopup="dialog" aria-controls="modes"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></button>
+          <div class="c7-mode-name" id="parkModeName">TEAM BATTLE</div>
+          <div class="c7-mode-meta"><span><b id="parkModeFormat">5 VS 5</b> · <b id="parkSoloCount">1</b> HUMAN ONLINE · RED VS BLUE</span></div>
           <button type="button" class="c7-deploy" id="parkRide">
-            <span>DEPLOY TEAM<small id="parkRideMap">CRATE YARD</small></span>
+            <span><span id="parkDeployLabel">DEPLOY TEAM</span><small id="parkRideMap">CRATE YARD</small></span>
             <i aria-hidden="true">&#8599;</i>
           </button>
         </div>
@@ -417,9 +592,20 @@
 <!-- ===================== PAUSE ===================== -->
 <div id="pause" class="fullscreen hidden">
   <div class="pause-card panel">
-    <div class="pause-kicker">MATCH PAUSED</div>
-    <h2>PAUSE</h2>
-    <p>The match keeps running. You are vulnerable.</p>
+    <div class="pause-kicker" id="pauseKicker">MATCH PAUSED</div>
+    <h2 id="pauseTitle">PAUSE</h2>
+    <p id="pauseText">The match keeps running. You are vulnerable.</p>
+    <div id="pauseRoom" class="pause-room hidden">
+      <span>ROOM CODE</span>
+      <b id="roomCode">—</b>
+      <button type="button" id="copyRoomBtn">COPY INVITE</button>
+    </div>
+    <div id="pauseBrief" class="pause-brief hidden">
+      <div><span>MAP</span><b id="briefMap">—</b></div>
+      <div><span>FORMAT</span><b id="briefFormat">BEST OF 3</b></div>
+      <div><span>TARGET</span><b>FIRST TO 10</b></div>
+      <div><span>ROUND</span><b id="briefRound">1 / 3</b></div>
+    </div>
     <div class="pause-actions">
       <button class="btn primary" id="resumeBtn">RESUME</button>
       <button class="btn" id="leaveBtn">LEAVE MATCH</button>
@@ -447,9 +633,16 @@
 <!-- ===================== MATCH END ===================== -->
 <div id="matchBanner" class="hidden">
   <div class="match-card">
-    <div class="tiny">ROUND OVER</div>
+    <div class="tiny" id="matchKicker">ROUND OVER</div>
     <h2 id="matchText">WINNER</h2>
     <p id="matchSub">Next round starting soon…</p>
+    <div id="podium" class="podium hidden" aria-label="Top players"></div>
+    <div id="podiumPoints" class="podium-points hidden">+0 SNOWZ</div>
+    <div id="podiumNext" class="podium-next hidden"><span>NEW ROUND IN</span><b id="podiumNextVal">9</b></div>
+    <div id="matchActions" class="match-actions hidden">
+      <button class="btn primary" id="rematchBtn">REMATCH NOW</button>
+      <button class="btn" id="matchMenuBtn">MENU</button>
+    </div>
   </div>
 </div>
 

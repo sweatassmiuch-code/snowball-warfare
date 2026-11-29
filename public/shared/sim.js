@@ -3,7 +3,8 @@
 // exact same state stream for every connected player.
 
 import {
-  WORLD, PLAYER, BALL, WIND, OBSTACLES, SPAWNS, TEAM_WIN_SCORE, TEAMS, RESPAWN_MS,
+  WORLD, PLAYER, BALL, WIND, OBSTACLES, SPAWNS, ROUND_WIN_SCORE, ROUNDS_TO_WIN,
+  ROUND_TIME_MS, TEAMS, RESPAWN_MS,
   terrainHeight, pointInObstacle, resolvePlayerCollision, clampToWorld,
   pickSpawn, makePlayerState
 } from './world.js';
@@ -21,6 +22,17 @@ const WHITEOUT_WARMUP_MS = 16000;
 const WHITEOUT_SHRINK_MS = 42000;
 const WHITEOUT_MIN_RADIUS = 26;
 const WHITEOUT_FREEZE_SEC = 4.2;
+const ROUND_COUNTDOWN_MS = 4500;
+const ROUND_BREAK_MS = 9000;
+const MATCH_BREAK_MS = 22000;
+
+// Team size is a match rule: 1 for DUEL, 2 for DUO, 5 for TEAM BATTLE. A human
+// takes the slot of a bot; bots fill whatever is left, so the teams always add
+// up and nobody ever plays a lopsided round.
+const MAX_TEAM_SIZE = 5;
+export const POINTS_PER_KILL = 10;
+export const POINTS_ROUND_WIN = 40;
+export const POINTS_MATCH_WIN = 120;
 
 // Palette slots are small integers; everything else is rejected so a peer
 // cannot smuggle junk through the roster.
@@ -31,33 +43,189 @@ export function sanitizeLook(look) {
 }
 
 export class GameSim {
-  constructor({ botCount = 3, onEvent = () => {} } = {}) {
+  // fillBots is off only for headless tests; a real match always fills both
+  // teams. teamSize comes from the selected mode (1v1, 2v2 or 5v5).
+  constructor({ onEvent = () => {}, fillBots = true, teamSize = MAX_TEAM_SIZE } = {}) {
     this.players = new Map();
     this.projectiles = [];
     this.onEvent = onEvent;
-    this.botCount = botCount;
-    this.matchEndAt = 0;
+    this.fillBots = fillBots;
+    this.teamSize = Math.max(1, Math.min(MAX_TEAM_SIZE, Math.trunc(Number(teamSize) || MAX_TEAM_SIZE)));
+    this.botCount = this.teamSize * 2;
+    this.phase = 'lobby'; // lobby -> countdown -> live -> roundEnd -> matchEnd
+    this.phaseEndsAt = 0;
+    this.round = 1;
+    this.roundWins = { red: 0, blue: 0 };
+    this.roundWinner = null;
+    this.roundEndReason = '';
+    this.roundStartedAt = 0;
     this.matchWinner = null;
+    this.suddenDeath = false;
     this.nextBotId = 1;
     this.nextProjectileSeq = 1;
     this.startedAt = Date.now();
     this.whiteoutStartAt = 0;
+    this.whiteoutWarned = false;
     this.zoneRadius = WORLD.playRadius;
     this.teamScores = { red: 0, blue: 0 };
     this.teamSpawns = this.splitTeamSpawns();
 
-    for (let i = 0; i < botCount; i++) this.addBot(BOT_DEFS[i % BOT_DEFS.length]);
+    if (this.fillBots) this.rebalance();
   }
 
   emit(msg) { try { this.onEvent(msg); } catch (e) { console.error(e); } }
 
-  // Called when the host actually starts/resumes the match, never while the
-  // READY card is still up. Repeated calls are harmless.
-  armWhiteout(now = Date.now()) {
-    if (this.whiteoutStartAt || this.matchEndAt) return false;
-    this.whiteoutStartAt = now;
-    this.emit({ t: 'whiteout', phase: 0 });
+  // Called when the host actually starts the match, never while the READY
+  // briefing is still up. The countdown is authoritative, so every peer sees
+  // the same start. Repeated calls are harmless.
+  armMatch(now = Date.now()) {
+    if (this.phase !== 'lobby') return false;
+    this.phase = 'countdown';
+    this.phaseEndsAt = now + ROUND_COUNTDOWN_MS;
+    this.emit({
+      t: 'roundStart', round: this.round, countdown: ROUND_COUNTDOWN_MS / 1000,
+      red: this.roundWins.red, blue: this.roundWins.blue
+    });
     return true;
+  }
+
+  armWhiteout(now = Date.now()) {
+    return this.armMatch(now);
+  }
+
+  enterLive(now) {
+    if (this.phase !== 'countdown') return;
+    this.phase = 'live';
+    this.phaseEndsAt = 0;
+    this.roundStartedAt = now;
+    this.whiteoutStartAt = now;
+    this.whiteoutWarned = false;
+    this.zoneRadius = WORLD.playRadius;
+    this.emit({ t: 'roundLive', round: this.round, red: this.roundWins.red, blue: this.roundWins.blue });
+  }
+
+  startNextRound(now) {
+    this.round++;
+    this.teamScores.red = 0;
+    this.teamScores.blue = 0;
+    this.roundWinner = null;
+    this.roundEndReason = '';
+    this.suddenDeath = false;
+    this.whiteoutStartAt = 0;
+    this.whiteoutWarned = false;
+    this.zoneRadius = WORLD.playRadius;
+    this.projectiles.length = 0;
+    for (const p of this.players.values()) {
+      p.kills = 0;
+      p.deaths = 0;
+      p.chill = 0;
+      this.respawn(p, now);
+    }
+    this.phase = 'countdown';
+    this.phaseEndsAt = now + ROUND_COUNTDOWN_MS;
+    this.emit({
+      t: 'reset', round: this.round, countdown: ROUND_COUNTDOWN_MS / 1000,
+      red: this.roundWins.red, blue: this.roundWins.blue
+    });
+  }
+
+  endRound(team, now, reason = 'score') {
+    if (this.phase !== 'live') return;
+    const info = TEAMS[team] || TEAMS.red;
+    const top = this.podium();
+    this.phase = 'roundEnd';
+    this.roundWinner = team;
+    this.roundEndReason = reason;
+    this.roundWins[team] = (this.roundWins[team] || 0) + 1;
+    for (const p of this.players.values()) {
+      if (p.team === team) p.points = (p.points || 0) + POINTS_ROUND_WIN;
+      if (p.dead) this.respawn(p, now);
+    }
+    const matchOver = this.roundWins[team] >= ROUNDS_TO_WIN;
+    let matchTop = null;
+    if (matchOver) {
+      for (const p of this.players.values()) if (p.team === team) p.points = (p.points || 0) + POINTS_MATCH_WIN;
+      matchTop = this.podium(true);
+      this.phase = 'matchEnd';
+      this.matchWinner = {
+        id: team, team, name: info.name + ' TEAM',
+        score: this.teamScores[team], rounds: this.roundWins[team]
+      };
+    }
+    // Both the break and the final card are on a clock: the next round (or a
+    // fresh match) starts on its own, so a lobby never stalls on one screen.
+    const wait = matchOver ? MATCH_BREAK_MS : ROUND_BREAK_MS;
+    this.phaseEndsAt = now + wait;
+    this.emit({
+      t: 'roundEnd', winner: team, winnerName: info.name + ' TEAM',
+      round: this.round, reason, red: this.teamScores.red, blue: this.teamScores.blue,
+      wins: { red: this.roundWins.red, blue: this.roundWins.blue },
+      matchOver, top, next: Math.ceil(wait / 1000)
+    });
+    if (matchOver) {
+      this.emit({
+        t: 'matchEnd', winner: this.matchWinner, red: this.teamScores.red,
+        blue: this.teamScores.blue, wins: { red: this.roundWins.red, blue: this.roundWins.blue },
+        top: matchTop, next: Math.ceil(MATCH_BREAK_MS / 1000)
+      });
+    }
+  }
+
+  // Top three by kills: the round's for a round card, the whole match's for
+  // the final podium.
+  podium(match = false) {
+    return [...this.players.values()]
+      .map(p => ({
+        id: p.id, name: p.name, team: p.team, bot: !!p.bot,
+        k: (match ? p.totalKills : p.kills) || 0, d: p.deaths || 0
+      }))
+      .sort((a, b) => b.k - a.k || a.d - b.d || a.name.localeCompare(b.name))
+      .slice(0, 3);
+  }
+
+  // A finished match rolls into a new one instead of parking on a menu. The
+  // host client can also call this from the REMATCH button to skip the wait.
+  startNewMatch(now = Date.now()) {
+    if (this.phase !== 'matchEnd') return false;
+    this.round = 1;
+    this.roundWins = { red: 0, blue: 0 };
+    this.teamScores = { red: 0, blue: 0 };
+    this.matchWinner = null;
+    this.roundWinner = null;
+    this.roundEndReason = '';
+    this.suddenDeath = false;
+    this.whiteoutStartAt = 0;
+    this.whiteoutWarned = false;
+    this.zoneRadius = WORLD.playRadius;
+    this.projectiles.length = 0;
+    for (const p of this.players.values()) {
+      p.kills = 0;
+      p.deaths = 0;
+      p.totalKills = 0;
+      p.points = 0;
+      p.chill = 0;
+      this.respawn(p, now);
+    }
+    this.phase = 'countdown';
+    this.phaseEndsAt = now + ROUND_COUNTDOWN_MS;
+    this.emit({
+      t: 'reset', round: 1, countdown: ROUND_COUNTDOWN_MS / 1000,
+      red: 0, blue: 0, newMatch: true
+    });
+    return true;
+  }
+
+  checkRoundClock(now) {
+    if (this.phase !== 'live' || !this.roundStartedAt) return;
+    if (now - this.roundStartedAt < ROUND_TIME_MS) return;
+    if (this.suddenDeath) return;
+    if (this.teamScores.red === this.teamScores.blue) {
+      this.suddenDeath = true;
+      this.emit({ t: 'suddenDeath', round: this.round, red: this.teamScores.red, blue: this.teamScores.blue });
+      return;
+    }
+    const team = this.teamScores.red > this.teamScores.blue ? 'red' : 'blue';
+    this.endRound(team, now, 'time');
   }
 
   zoneState(now = Date.now()) {
@@ -93,6 +261,51 @@ export class GameSim {
     return red <= blue ? 'red' : 'blue';
   }
 
+  // In DUEL and DUO the friend who follows the invite should end up on the
+  // host's side, so humans fill red first and only overflow into blue. The
+  // bigger team mode still balances humans against humans.
+  nextHumanTeam() {
+    let red = 0, blue = 0;
+    for (const p of this.players.values()) {
+      if (p.bot) continue;
+      if (p.team === 'blue') blue++;
+      else if (p.team === 'red') red++;
+    }
+    if (this.teamSize <= 2) return red < this.teamSize ? 'red' : 'blue';
+    if (red !== blue) return red < blue ? 'red' : 'blue';
+    return this.nextTeam();
+  }
+
+  teamCount(team) {
+    let humans = 0, bots = 0;
+    for (const p of this.players.values()) {
+      if (p.team !== team) continue;
+      if (p.bot) bots++;
+      else humans++;
+    }
+    return { humans, bots };
+  }
+
+  // Keeps both teams at exactly this.teamSize: a surplus bot steps out when a
+  // human arrives, and bots fill every free slot when one leaves.
+  rebalance() {
+    for (const team of ['red', 'blue']) {
+      const { humans, bots } = this.teamCount(team);
+      let surplus = humans + bots - this.teamSize;
+      for (const p of [...this.players.values()]) {
+        if (surplus <= 0) break;
+        if (p.team !== team || !p.bot) continue;
+        this.removePlayer(p.id);
+        surplus--;
+      }
+    }
+    if (!this.fillBots) return;
+    for (const team of ['red', 'blue']) {
+      const { humans, bots } = this.teamCount(team);
+      for (let i = humans + bots; i < this.teamSize; i++) this.addBot(null, team);
+    }
+  }
+
   pickTeamSpawn(team, forId) {
     const pads = this.teamSpawns?.[team];
     if (!pads || !pads.length) return pickSpawn(this.players.values(), forId);
@@ -112,9 +325,10 @@ export class GameSim {
     return best;
   }
 
-  addBot(def) {
+  addBot(def = null, team = null) {
     const id = 'bot' + (this.nextBotId++);
-    const team = this.nextTeam();
+    team = team || this.nextTeam();
+    def = def || BOT_DEFS[this.nextBotId % BOT_DEFS.length];
     const spawn = this.pickTeamSpawn(team, id);
     const p = makePlayerState(id, def.name, true, spawn);
     p.team = team;
@@ -132,6 +346,8 @@ export class GameSim {
     p.reposition = false;
     p.botThrowAt = Date.now() + 1800 + Math.random() * 2600;
     p.vel = { x: 0, z: 0 };
+    p.totalKills = 0;
+    p.points = 0;
     this.players.set(id, p);
     this.emit({ t: 'join', id, name: p.name, bot: true, team });
     return p;
@@ -139,15 +355,19 @@ export class GameSim {
 
   addPlayer(id, name, look) {
     const clean = String(name || 'Guest').replace(/[^\w\u00c0-\u024f .-]/g, '').trim().slice(0, 14) || 'Guest';
-    const team = this.nextTeam();
+    const team = this.nextHumanTeam();
     const spawn = this.pickTeamSpawn(team, id);
     const p = makePlayerState(id, clean, false, spawn);
     p.team = team;
     p.yaw = Math.atan2(spawn.x, spawn.z);
     p.spawnProtect = Date.now() + 2000;
     p.look = sanitizeLook(look);
+    p.totalKills = 0;
+    p.points = 0;
     this.players.set(id, p);
     this.emit({ t: 'join', id, name: clean, bot: false, team, look: p.look });
+    // The newcomer takes a bot's place, so the room stays at the mode's size.
+    this.rebalance();
     return p;
   }
 
@@ -155,12 +375,14 @@ export class GameSim {
     const p = this.players.get(id);
     if (!p) return;
     this.players.delete(id);
-    this.emit({ t: 'leave', id, name: p.name });
+    this.emit({ t: 'leave', id, name: p.name, bot: !!p.bot });
+    // A human left a hole: a bot fills it on the next tick of the roster.
+    if (!p.bot) this.rebalance();
   }
 
   setInput(id, msg) {
     const p = this.players.get(id);
-    if (!p || p.bot) return;
+    if (!p || p.bot || this.phase !== 'live') return;
     const pos = msg.p;
     if (Array.isArray(pos) && pos.length >= 3) {
       const nx = Number(pos[0]), ny = Number(pos[1]), nz = Number(pos[2]);
@@ -187,7 +409,7 @@ export class GameSim {
   throwBall(id, seq, o, v, now = Date.now()) {
     const p = this.players.get(id);
     if (!p || p.dead || now < p.spawnProtect) return false;
-    if (this.matchEndAt && now < this.matchEndAt) return false;
+    if (this.phase !== 'live') return false;
     if (now - p.lastThrow < 220) return false;
     if (!Array.isArray(o) || !Array.isArray(v)) return false;
 
@@ -271,7 +493,11 @@ export class GameSim {
   updateWhiteout(dt, now) {
     const zone = this.zoneState(now);
     this.zoneRadius = zone.r;
-    if (this.matchEndAt) return;
+    if (this.phase !== 'live') return;
+    if (zone.phase >= 1 && !this.whiteoutWarned) {
+      this.whiteoutWarned = true;
+      this.emit({ t: 'whiteout', phase: zone.phase });
+    }
     for (const p of this.players.values()) {
       if (p.dead) { p.chill = 0; continue; }
       if (!this.whiteoutStartAt || zone.phase < 1) {
@@ -291,6 +517,21 @@ export class GameSim {
 
   step(dt, now = Date.now()) {
     dt = Math.min(Math.max(dt, 0), 0.05);
+
+    if (this.phase === 'countdown') {
+      if (now >= this.phaseEndsAt) this.enterLive(now);
+      return;
+    }
+    if (this.phase === 'roundEnd') {
+      if (now >= this.phaseEndsAt) this.startNextRound(now);
+      return;
+    }
+    if (this.phase === 'matchEnd') {
+      if (this.phaseEndsAt && now >= this.phaseEndsAt) this.startNewMatch(now);
+      return;
+    }
+    if (this.phase !== 'live') return;
+
     this.updateWhiteout(dt, now);
     this.updateBots(dt, now);
     this.updateProjectiles(dt, now);
@@ -298,22 +539,7 @@ export class GameSim {
     for (const p of this.players.values()) {
       if (p.dead && now - p.deadAt > RESPAWN_MS) this.respawn(p, now);
     }
-
-    if (this.matchEndAt && now >= this.matchEndAt) {
-      this.matchEndAt = 0;
-      this.matchWinner = null;
-      this.whiteoutStartAt = 0;
-      this.zoneRadius = WORLD.playRadius;
-      this.teamScores.red = 0;
-      this.teamScores.blue = 0;
-      for (const p of this.players.values()) {
-        p.kills = 0;
-        p.deaths = 0;
-        p.chill = 0;
-        if (p.dead) this.respawn(p, now);
-      }
-      this.emit({ t: 'reset' });
-    }
+    this.checkRoundClock(now);
   }
 
   circleHit(px, py, pz, victim) {
@@ -394,7 +620,11 @@ export class GameSim {
     victim.dead = true;
     victim.deadAt = now;
     victim.deaths++;
-    if (shooter && shooter.id !== victim.id) shooter.kills = (shooter.kills || 0) + 1;
+    if (shooter && shooter.id !== victim.id) {
+      shooter.kills = (shooter.kills || 0) + 1;
+      shooter.totalKills = (shooter.totalKills || 0) + 1;
+      shooter.points = (shooter.points || 0) + POINTS_PER_KILL;
+    }
 
     this.emit({
       t: 'kill',
@@ -405,20 +635,12 @@ export class GameSim {
       x: hit.x, y: hit.y, z: hit.z
     });
 
-    if (shooter?.team && !this.matchEndAt) {
+    if (shooter?.team && this.phase === 'live') {
       const team = shooter.team === 'blue' ? 'blue' : shooter.team === 'red' ? 'red' : null;
       if (team) {
         this.teamScores[team] = (this.teamScores[team] || 0) + 1;
-        if (this.teamScores[team] >= TEAM_WIN_SCORE) {
-          const info = TEAMS[team];
-          this.matchEndAt = now + 8000;
-          this.matchWinner = {
-            id: team, team, name: info.name + ' TEAM', score: this.teamScores[team]
-          };
-          this.emit({
-            t: 'matchEnd', winner: this.matchWinner, score: this.teamScores[team],
-            red: this.teamScores.red, blue: this.teamScores.blue
-          });
+        if (this.suddenDeath || this.teamScores[team] >= ROUND_WIN_SCORE) {
+          this.endRound(team, now, this.suddenDeath ? 'sudden-death' : 'score');
         }
       }
     }
@@ -442,7 +664,7 @@ export class GameSim {
   }
 
   updateBots(dt, now) {
-    if (this.matchEndAt && now < this.matchEndAt) return;
+    if (this.phase !== 'live') return;
 
     for (const b of this.players.values()) {
       if (!b.bot) continue;
@@ -584,14 +806,19 @@ export class GameSim {
       ]);
     }
     const sc = [];
-    for (const p of this.players.values()) sc.push([p.id, p.kills, p.deaths]);
+    for (const p of this.players.values()) sc.push([p.id, p.kills, p.deaths, p.points | 0]);
     const zone = this.zoneState();
     return {
       t: 'state',
       ps,
       sc,
       n: [...this.players.values()].filter(p => !p.bot).length,
-      end: this.matchEndAt ? Math.max(0, this.matchEndAt - Date.now()) : 0,
+      ph: this.phase,
+      rd: this.round,
+      rw: [this.roundWins.red, this.roundWins.blue],
+      rt: this.phase === 'live' ? Math.max(0, ROUND_TIME_MS - (Date.now() - this.roundStartedAt)) : 0,
+      pe: this.phaseEndsAt ? Math.max(0, this.phaseEndsAt - Date.now()) : 0,
+      sd: this.suddenDeath,
       ts: [this.teamScores.red, this.teamScores.blue],
       zr: Math.round(zone.r * 10) / 10,
       zp: zone.phase,

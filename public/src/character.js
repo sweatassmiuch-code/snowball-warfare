@@ -23,15 +23,48 @@ export const LOOK_PALETTES = {
   jacket: JACKETS, scarf: SCARVES, hat: HAT_COLORS, skin: SKIN_TONES,
   boots: BOOT_COLORS, gloves: GLOVE_COLORS, pants: PANT_COLORS,
   names: {
-    jacket: ['Blue', 'Red', 'Forest', 'Purple', 'Gold', 'Teal', 'Pink', 'Night'],
+    jacket: ['Blue', 'Red', 'Forest', 'Purple', 'Gold', 'Survey', 'Volt', 'Lift'],
     scarf: ['White', 'Cream', 'Ice', 'Mint', 'Rose', 'Grey'],
-    hat: ['Blue', 'Red', 'Gold', 'Green', 'Grey', 'Purple'],
+    hat: ['Blue', 'Red', 'Gold Cuff', 'Green', 'Grey', 'Purple Pom'],
     skin: ['Light', 'Warm', 'Tan', 'Brown', 'Deep', 'Cream'],
     boots: ['Navy', 'Steel', 'Onyx', 'Glacier', 'Cherry', 'Pine'],
     gloves: ['Black', 'White', 'Blue', 'Red', 'Sand', 'Forest'],
-    pants: ['Navy', 'Grey', 'Black', 'Brown', 'Red', 'Forest', 'Denim', 'Plum']
+    pants: ['Navy', 'Grey', 'Black', 'Orbit', 'Red', 'Forest', 'Denim Drift', 'Night Cargo']
   }
 };
+
+// ---------------------------------------------------------------------------
+// Shop designs
+// The locked pieces are products, not repaints: a baked pattern map, their own
+// trims and - on the big pieces - a different cut. Keying them by palette index
+// means the shop thumbnail, the locker preview and the rider all build the very
+// same garment.
+// ---------------------------------------------------------------------------
+export const ITEM_DESIGNS = {
+  jacket: {
+    5: { fit: 'hoodie', pattern: 'topo' },     // NIGHT SURVEY
+    6: { fit: 'hoodie', pattern: 'camo' },     // VOLT NOISE
+    7: { fit: 'hoodie', pattern: 'lift', emblem: true } // LIFT BLUE
+  },
+  pants: {
+    3: { fit: 'baggy', pattern: 'nylon' },     // ORBIT NYLON
+    6: { fit: 'cargo', pattern: 'denim' },     // DENIM DRIFT
+    7: { fit: 'cargo', pattern: 'topo' }       // NIGHT CARGO
+  },
+  hat: {
+    5: { pom: true },
+    2: { pom: false, cuff: true }
+  },
+  gloves: {
+    4: { knit: true },
+    5: { knit: true }
+  },
+  boots: {
+    4: { strap: true },
+    5: { strap: true }
+  }
+};
+export const designFor = (kind, idx) => (ITEM_DESIGNS[kind] && ITEM_DESIGNS[kind][idx]) || null;
 
 export function characterColor(id) {
   let h = 0;
@@ -174,6 +207,107 @@ const hairH = (x, y) => {
   const grain = (hash2(x, y) - 0.5) * 16;
   return 128 + strand + fine + grain;
 };
+
+// Baked garment prints. Each texture carries its own colour, so the material
+// runs white and the map does the talking; the UVs of the lofted shells wrap
+// around the body, which keeps the print continuous across the seams.
+const DESIGN_PALETTES = {
+  topo: { base: '#191b22', line: 'rgba(234,240,246,0.92)', faint: 'rgba(234,240,246,0.14)' },
+  camo: { base: '#8fae2a', blot: ['#617c1a', '#d3ea58', '#232d0d', '#b9d243'] },
+  lift: { base: '#2f6fe4', line: 'rgba(255,255,255,0.10)' },
+  denim: { base: '#5f7899', line: 'rgba(238,246,255,0.92)', faint: 'rgba(18,32,52,0.18)' },
+  nylon: { base: '#6d7454', line: 'rgba(255,255,255,0.12)' }
+};
+
+function designTexture(kind, idx) {
+  const design = designFor(kind, idx);
+  if (!design || !design.pattern) return null;
+  const key = `design:${kind}:${idx}`;
+  if (texCache.has(key)) return texCache.get(key);
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const p = DESIGN_PALETTES[design.pattern];
+  const rnd = (n) => hash2(n * 37 + 11, idx * 91 + 5);
+  ctx.fillStyle = p.base;
+  ctx.fillRect(0, 0, size, size);
+
+  if (design.pattern === 'topo') {
+    // survey contours: two faint base lines, then the bright ones on top
+    for (const [stroke, width, lines, wobble] of [[p.faint, 1, 12, 1.6], [p.line, 1.7, 7, 1]]) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      for (let k = 0; k < lines; k++) {
+        ctx.beginPath();
+        for (let x = 0; x <= size; x += 4) {
+          const phase = (x / size) * Math.PI * 2;
+          const y = ((k + 0.5) * size) / lines
+            + Math.sin(phase * 2 + k * 0.9) * 12 * wobble
+            + Math.sin(phase * 5 + k * 2.1) * 4 * wobble;
+          x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+  } else if (design.pattern === 'camo') {
+    for (let i = 0; i < 110; i++) {
+      const x = rnd(i * 3 + 1) * size;
+      const y = rnd(i * 3 + 2) * size;
+      const rx = 9 + rnd(i * 3 + 3) * 28;
+      const ry = 7 + rnd(i * 3 + 4) * 22;
+      ctx.fillStyle = p.blot[i % p.blot.length];
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rnd(i * 3 + 5) * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (design.pattern === 'lift') {
+    const grad = ctx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, '#3f7ff0');
+    grad.addColorStop(1, '#245ccb');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = p.line;
+    for (let y = 0; y < size; y += 9) ctx.fillRect(0, y, size, 3);
+  } else if (design.pattern === 'denim') {
+    ctx.strokeStyle = p.faint;
+    ctx.lineWidth = 1;
+    for (let i = -size; i < size * 2; i += 4) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + size, size); ctx.stroke();
+    }
+    // the drifting white seams of DENIM DRIFT
+    ctx.strokeStyle = p.line;
+    ctx.lineWidth = 2.2;
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      for (let y = 0; y <= size; y += 4) {
+        const x = (k * size) / 5 + 16 + Math.sin((y / size) * Math.PI * 4 + k * 1.4) * 9;
+        y ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+  } else if (design.pattern === 'nylon') {
+    ctx.strokeStyle = p.line;
+    ctx.lineWidth = 12;
+    for (let i = -size; i < size * 2; i += 30) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + size, size); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(22,26,16,0.16)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g < size; g += 12) {
+      ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(size, g); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, size); ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.repeat.set(kind === 'pants' ? 1.15 : 1.3, kind === 'pants' ? 2.1 : 1.8);
+  texCache.set(key, tex);
+  return tex;
+}
 
 const fabricBump = () => bumpTexture('fabric', 256, fabricH);
 const knitBump = () => bumpTexture('knit', 256, knitH);
@@ -729,34 +863,47 @@ function materialsFor(idx, look) {
   const bootColor = BOOT_COLORS[bt % BOOT_COLORS.length];
   const gloveColor = GLOVE_COLORS[gl % GLOVE_COLORS.length];
   const pantsColor = PANT_COLORS[pt % PANT_COLORS.length];
+  const jacketMap = designTexture('jacket', j % JACKETS.length);
+  const pantsMap = designTexture('pants', pt % PANT_COLORS.length);
+  const gloveDesign = designFor('gloves', gl % GLOVE_COLORS.length);
 
   const m = {
     jacket: new THREE.MeshPhysicalMaterial({
-      color: jacketColor, roughness: 0.8, metalness: 0,
+      color: jacketMap ? 0xffffff : jacketColor, roughness: 0.8, metalness: 0,
+      map: jacketMap || null,
       // a faint self-light keeps the shoulder crease and the armpits blue in
       // shadow instead of crushing them to black
-      emissive: new THREE.Color(jacketColor).multiplyScalar(0.11),
+      emissive: jacketMap ? new THREE.Color(0x171c26) : new THREE.Color(jacketColor).multiplyScalar(0.11),
       normalMap: fabricNormal(), normalScale: new THREE.Vector2(0.16, 0.16),
       sheen: 0.22, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xa9c2e0),
       envMapIntensity: 0.55
     }),
     jacketDark: new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(jacketColor).multiplyScalar(0.92), roughness: 0.9, metalness: 0,
-      emissive: new THREE.Color(jacketColor).multiplyScalar(0.08),
+      color: jacketMap ? 0x8e949e : new THREE.Color(jacketColor).multiplyScalar(0.92),
+      map: jacketMap || null, roughness: 0.9, metalness: 0,
+      emissive: jacketMap ? new THREE.Color(0x0e1219) : new THREE.Color(jacketColor).multiplyScalar(0.08),
       normalMap: fabricNormal(), normalScale: new THREE.Vector2(0.38, 0.38),
       sheen: 0.24, sheenRoughness: 0.9, envMapIntensity: 0.42
     }),
     // panel and sleeve seams: darker than the shell so the cut lines read at
     // menu distance without turning into black stripes
     seam: new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(jacketColor).multiplyScalar(0.74), roughness: 0.92, metalness: 0,
+      color: jacketMap ? 0x6c727c : new THREE.Color(jacketColor).multiplyScalar(0.74),
+      map: jacketMap || null, roughness: 0.92, metalness: 0,
       normalMap: fabricNormal(), normalScale: new THREE.Vector2(0.5, 0.5),
       sheen: 0.2, sheenRoughness: 0.9, envMapIntensity: 0.34
     }),
     pants: new THREE.MeshStandardMaterial({
-      color: pantsColor, roughness: 0.92, metalness: 0,
-      emissive: new THREE.Color(pantsColor).multiplyScalar(0.10),
+      color: pantsMap ? 0xffffff : pantsColor, roughness: 0.92, metalness: 0,
+      map: pantsMap || null,
+      emissive: pantsMap ? new THREE.Color(0x141821) : new THREE.Color(pantsColor).multiplyScalar(0.10),
       normalMap: denimNormal(), normalScale: new THREE.Vector2(0.18, 0.18), envMapIntensity: 0.3
+    }),
+    // pocket flaps, cargo lips and cuff bands follow the trouser colour
+    pantsTrim: new THREE.MeshStandardMaterial({
+      color: pantsMap ? 0xb9bfc8 : new THREE.Color(pantsColor).multiplyScalar(0.80),
+      map: pantsMap || null,
+      roughness: 0.95, metalness: 0, envMapIntensity: 0.24
     }),
     scarf: new THREE.MeshPhysicalMaterial({
       color: scarfColor, roughness: 0.97, metalness: 0,
@@ -835,6 +982,8 @@ function materialsFor(idx, look) {
     // not read as a cracked stone at menu distance.
     mitten: new THREE.MeshPhysicalMaterial({
       color: gloveColor, roughness: 0.74, metalness: 0,
+      normalMap: gloveDesign && gloveDesign.knit ? knitNormal() : null,
+      normalScale: new THREE.Vector2(0.55, 0.55),
       sheen: 0.34, sheenRoughness: 0.55, sheenColor: new THREE.Color(gloveColor).lerp(new THREE.Color(0xdfe7f2), 0.5), envMapIntensity: 0.8
     }),
     leather: new THREE.MeshPhysicalMaterial({
@@ -1307,7 +1456,7 @@ function bootSoleGeometry(depth = 0.020, bevel = 0.010) {
   return geo;
 }
 
-function buildSneaker(m) {
+function buildSneaker(m, design) {
   const group = new THREE.Group();
   group.name = 'sneaker';
 
@@ -1361,13 +1510,67 @@ function buildSneaker(m) {
   outsole.scale.set(0.992, 1, 0.992);
   outsole.castShadow = false; outsole.receiveShadow = true;
   group.add(outsole);
+
+  // premium boots get the velcro strap and buckle of a snow boot
+  if (design && design.strap) {
+    const strap = add(group, new THREE.BoxGeometry(0.132, 0.020, 0.055), m.rubber,
+      [0, 0.034, -0.044], [-0.30, 0, 0]);
+    strap.castShadow = false;
+    add(group, new THREE.BoxGeometry(0.030, 0.026, 0.012), m.sole, [0.048, 0.048, -0.030], [-0.30, 0, 0]);
+  }
   return group;
+}
+
+// ---------------------------------------------------------------------------
+// Shared garment details
+// ---------------------------------------------------------------------------
+// Hoodie: deep hood bunched behind the neck and a kangaroo pocket, used by the
+// product shot and the rider so a bought piece looks the same in both.
+function addHoodieHood(group, m) {
+  add(group, new THREE.SphereGeometry(1, 26, 18), m.jacket,
+    [0, 0.505, 0.140], [-0.28, 0, 0], [0.190, 0.136, 0.154]);
+  add(group, new THREE.TorusGeometry(0.110, 0.017, 10, 30), m.scarf,
+    [0, 0.548, 0.062], [-1.16, 0, 0], [1.32, 0.88, 1]);
+}
+
+function addHoodiePocket(group, m, rx, rz) {
+  // two hand pockets either side of the zip, bent onto the jacket shell so
+  // they hug the curve instead of floating in front of it
+  for (const side of [-1, 1]) {
+    const bag = new THREE.Mesh(
+      bendPatch(new THREE.BoxGeometry(0.205, 0.150, 0.026, 18, 8, 1), 0.068, rx, rz, side * 0.62, 0.004),
+      m.jacket
+    );
+    bag.castShadow = false;
+    group.add(bag);
+  }
+  const lip = new THREE.Mesh(
+    bendPatch(new THREE.BoxGeometry(0.36, 0.015, 0.018, 26, 1, 1), 0.148, rx, rz, 0, 0.006),
+    m.seam
+  );
+  lip.castShadow = false;
+  group.add(lip);
+}
+
+// Cargo pocket with flap and strap; x/y/z are in the parent's space.
+function addCargoPocket(parent, m, side, x, y, z) {
+  const rot = [0, 0, side * 0.10];
+  const pocket = add(parent, new THREE.BoxGeometry(0.030, 0.120, 0.105), m.pants, [side * x, y, z], rot);
+  pocket.castShadow = false;
+  const flap = add(parent, new THREE.BoxGeometry(0.034, 0.030, 0.112), m.pantsTrim, [side * x, y + 0.068, z], rot);
+  flap.castShadow = false;
+  add(parent, new THREE.BoxGeometry(0.036, 0.012, 0.030), m.pantsTrim, [side * (x + 0.003), y + 0.030, z], rot);
+}
+
+function addCuffBand(parent, m, side, x, y, radius) {
+  add(parent, new THREE.TorusGeometry(radius, 0.008, 8, 22), m.pantsTrim,
+    [side * x, y, 0], [Math.PI / 2, 0, 0]);
 }
 
 // ---- 3D locker thumbnails ------------------------------------------------
 // These are the same materials as the rider, built as free-standing items for
 // the locker tiles. The small preview is a real render, not a drawing.
-function buildBeanieItem(m) {
+function buildBeanieItem(m, design) {
   const group = new THREE.Group();
   const hatRings = [
     [0.0172, 0.0040, 0.1030, 0.1068], [0.0196, 0.0040, 0.1082, 0.1122],
@@ -1393,25 +1596,37 @@ function buildBeanieItem(m) {
   hatLogo.castShadow = false;
   group.add(hatLogo);
 
-  const pomGeo = new THREE.IcosahedronGeometry(0.0365, 3);
-  const p = pomGeo.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.set(p.getX(i), p.getY(i), p.getZ(i));
-    const n = fbm2(v.x * 60 + 3, v.y * 60 + 11, 3) * 0.6 + fbm2(v.z * 95 + 7, v.x * 95 + 19, 2) * 0.4;
-    v.multiplyScalar(1 + (n - 0.5) * 0.26);
-    p.setXYZ(i, v.x, v.y, v.z);
+  if (!design || design.pom !== false) {
+    const pomGeo = new THREE.IcosahedronGeometry(0.0365, 3);
+    const p = pomGeo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.set(p.getX(i), p.getY(i), p.getZ(i));
+      const n = fbm2(v.x * 60 + 3, v.y * 60 + 11, 3) * 0.6 + fbm2(v.z * 95 + 7, v.x * 95 + 19, 2) * 0.4;
+      v.multiplyScalar(1 + (n - 0.5) * 0.26);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    pomGeo.computeVertexNormals();
+    pomGeo.computeBoundingSphere();
+    const pom = add(group, pomGeo, m.scarf, [0, 0.1615, 0.0420], [0.15, 0, 0.1], [1.02, 0.98, 1.02]);
+    pom.castShadow = true;
   }
-  pomGeo.computeVertexNormals();
-  pomGeo.computeBoundingSphere();
-  const pom = add(group, pomGeo, m.scarf, [0, 0.1615, 0.0420], [0.15, 0, 0.1], [1.02, 0.98, 1.02]);
-  pom.castShadow = true;
+  // cuff beanie: a thick folded band instead of the pom
+  if (design && design.cuff) {
+    add(group, ringLoft([
+      [0.010, 0, 0.1140, 0.1180], [0.026, 0, 0.1196, 0.1236],
+      [0.044, 0, 0.1188, 0.1228], [0.056, 0, 0.1148, 0.1188]
+    ], 44), m.beanie, [0, 0, 0]);
+    add(group, new THREE.TorusGeometry(0.1162, 0.0046, 8, 30), m.beanieDark,
+      [0, 0.032, 0.0042], [Math.PI / 2, 0, 0]);
+  }
   group.scale.setScalar(1.74);
   return group;
 }
 
-function buildJacketItem(m) {
+function buildJacketItem(m, design) {
   const group = new THREE.Group();
+  const quiltAmp = design && design.fit === 'hoodie' ? 0.16 : 1;
   const jacketSections = [
     [-0.132, 0.209, 0.161], [-0.104, 0.208, 0.160], [-0.060, 0.205, 0.158],
     [0.000, 0.202, 0.155], [0.070, 0.203, 0.156], [0.150, 0.207, 0.159],
@@ -1437,7 +1652,7 @@ function buildJacketItem(m) {
     const env = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, t)))), 0.18);
     const w = Math.abs(Math.sin(((y - QUILT_OFFSET) / QUILT_PERIOD) * Math.PI));
     const puffed = Math.pow(w, 0.62);
-    return (0.0082 * puffed - 0.0022 * (1 - puffed)) * env;
+    return (0.0082 * puffed - 0.0022 * (1 - puffed)) * env * quiltAmp;
   };
   const quiltedSections = [];
   for (let i = 0; i < 68; i++) {
@@ -1448,14 +1663,16 @@ function buildJacketItem(m) {
   }
   const torso = add(group, loftGeometry(quiltedSections, 36), m.jacket, [0, 0, 0]);
   torso.castShadow = true;
-  for (const y of [-0.052, 0.100, 0.252, 0.404]) {
-    const base = jacketAt(y);
-    const q = quiltAt(y);
-    add(group, loftGeometry([
-      [y - 0.0016, base[0] + q + 0.0002, base[1] + q + 0.0002],
-      [y, base[0] + q + 0.0010, base[1] + q + 0.0010],
-      [y + 0.0016, base[0] + q + 0.0002, base[1] + q + 0.0002]
-    ], 36), m.seam, [0, 0, 0]);
+  if (quiltAmp === 1) {
+    for (const y of [-0.052, 0.100, 0.252, 0.404]) {
+      const base = jacketAt(y);
+      const q = quiltAt(y);
+      add(group, loftGeometry([
+        [y - 0.0016, base[0] + q + 0.0002, base[1] + q + 0.0002],
+        [y, base[0] + q + 0.0010, base[1] + q + 0.0010],
+        [y + 0.0016, base[0] + q + 0.0002, base[1] + q + 0.0002]
+      ], 36), m.seam, [0, 0, 0]);
+    }
   }
   add(group, loftGeometry([
     [-0.136, 0.212, 0.164], [-0.118, 0.213, 0.165], [-0.098, 0.208, 0.160]
@@ -1481,8 +1698,13 @@ function buildJacketItem(m) {
   ];
   const collar = add(group, loftGeometry(collarSections, 30), m.scarf, [0, 0, 0]);
   collar.castShadow = true;
-  add(group, new THREE.SphereGeometry(1, 24, 16), m.jacket,
-    [0, 0.520, 0.142], [-0.24, 0, 0], [0.156, 0.098, 0.112]);
+  if (design && design.fit === 'hoodie') {
+    addHoodieHood(group, m);
+    addHoodiePocket(group, m, jacketAt(0.115)[0], jacketAt(0.115)[1]);
+  } else {
+    add(group, new THREE.SphereGeometry(1, 24, 16), m.jacket,
+      [0, 0.520, 0.142], [-0.24, 0, 0], [0.156, 0.098, 0.112]);
+  }
 
   for (const side of [-1, 1]) {
     const cord = new THREE.CatmullRomCurve3([
@@ -1547,19 +1769,23 @@ function buildMittenItem(m) {
   return group;
 }
 
-function buildPantsItem(m) {
+function buildPantsItem(m, design) {
   const group = new THREE.Group();
+  const baggy = !!(design && (design.fit === 'baggy' || design.fit === 'cargo'));
+  const wide = baggy ? 1.24 : 1;
   const pantsProfile = (t) => {
-    if (t < 0.10) return 0.083 + t * 0.135;
-    if (t < 0.42) return 0.1030 - (t - 0.10) * 0.046;
-    if (t < 0.58) return 0.0883 - (t - 0.42) * 0.021;
-    if (t < 0.88) return 0.0849 - (t - 0.58) * 0.030;
-    return 0.0759 - (t - 0.88) * 0.072;
+    let r;
+    if (t < 0.10) r = 0.083 + t * 0.135;
+    else if (t < 0.42) r = 0.1030 - (t - 0.10) * 0.046;
+    else if (t < 0.58) r = 0.0883 - (t - 0.42) * 0.021;
+    else if (t < 0.88) r = 0.0849 - (t - 0.58) * 0.030;
+    else r = 0.0759 - (t - 0.88) * 0.072;
+    return r * wide;
   };
   const pelvis = add(group, loftGeometry([
     [0.170, 0.175, 0.115], [0.130, 0.190, 0.120], [0.070, 0.205, 0.125],
     [0.010, 0.195, 0.118], [-0.040, 0.165, 0.105]
-  ], 30), m.pants);
+  ].map(([y, rx, rz]) => [y, rx * (baggy ? 1.06 : 1), rz * (baggy ? 1.06 : 1)]), 30), m.pants);
   pelvis.castShadow = true;
   for (const side of [-1, 1]) {
     const leg = new THREE.Mesh(
@@ -1568,17 +1794,27 @@ function buildPantsItem(m) {
     );
     leg.castShadow = true; leg.receiveShadow = true;
     group.add(leg);
+    if (baggy) {
+      addCuffBand(group, m, side, 0.105, -0.760, 0.088);
+      if (design.fit === 'cargo') addCargoPocket(group, m, side, 0.228, -0.250, 0);
+    }
   }
   return group;
 }
 
+const LOOK_SLOT = { shoe: 'b', beanie: 'h', jacket: 'j', mitten: 'g', pants: 'p' };
+const LOOK_DESIGN = { shoe: 'boots', beanie: 'hat', jacket: 'jacket', mitten: 'gloves', pants: 'pants' };
+
 export function createLockerItem(kind, look) {
   const m = materialsFor(0, look);
-  if (kind === 'shoe') return buildSneaker(m);
-  if (kind === 'beanie') return buildBeanieItem(m);
-  if (kind === 'jacket') return buildJacketItem(m);
+  const slot = LOOK_SLOT[kind];
+  const idx = look && slot && Number.isInteger(look[slot]) ? look[slot] : 0;
+  const design = designFor(LOOK_DESIGN[kind], idx);
+  if (kind === 'shoe') return buildSneaker(m, design);
+  if (kind === 'beanie') return buildBeanieItem(m, design);
+  if (kind === 'jacket') return buildJacketItem(m, design);
   if (kind === 'mitten') return buildMittenItem(m);
-  if (kind === 'pants') return buildPantsItem(m);
+  if (kind === 'pants') return buildPantsItem(m, design);
   return new THREE.Group();
 }
 
@@ -1587,6 +1823,16 @@ export function createLockerItem(kind, look) {
 // ---------------------------------------------------------------------------
 export function createCharacter(colorIdx, look) {
   const m = materialsFor(colorIdx, look);
+  const lookIdx = (slot, fallback = 0) => (look && Number.isInteger(look[slot]) ? look[slot] : fallback);
+  const jIdx = look && Number.isInteger(look.j) ? look.j : colorIdx;
+  const hIdx = look && Number.isInteger(look.h) ? look.h : colorIdx;
+  const pIdx = look && Number.isInteger(look.p) ? look.p : colorIdx;
+  const jacketDesign = designFor('jacket', jIdx % JACKETS.length);
+  const hatDesign = designFor('hat', hIdx % HAT_COLORS.length);
+  const pantsDesign = designFor('pants', pIdx % PANT_COLORS.length);
+  const bootDesign = designFor('boots', lookIdx('b', 0) % BOOT_COLORS.length);
+  const hoodie = !!(jacketDesign && jacketDesign.fit === 'hoodie');
+  const baggy = !!(pantsDesign && (pantsDesign.fit === 'baggy' || pantsDesign.fit === 'cargo'));
 
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
@@ -1631,15 +1877,17 @@ export function createCharacter(colorIdx, look) {
   };
   // Deep marshmallow channels instead of a faint ripple: +6.8 mm on the bulge
   // and a pinched seam between them. The crease heights are reused below for
-  // the stitch lines, which is what makes the jacket read as a puffer.
+  // the stitch lines, which is what makes the jacket read as a puffer. Hoodies
+  // share the shell but keep a flat, soft surface.
   const QUILT_PERIOD = 0.152;
   const QUILT_OFFSET = -0.052;
+  const quiltAmp = hoodie ? 0.16 : 1;
   const quiltAt = (y) => {
     const t = (y + 0.132) / 0.702;
     const env = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, t)))), 0.18);
     const w = Math.abs(Math.sin(((y - QUILT_OFFSET) / QUILT_PERIOD) * Math.PI));
     const puffed = Math.pow(w, 0.62);
-    return (0.0082 * puffed - 0.0022 * (1 - puffed)) * env;
+    return (0.0082 * puffed - 0.0022 * (1 - puffed)) * env * quiltAmp;
   };
   const quiltedSections = [];
   for (let i = 0; i < 68; i++) {
@@ -1650,15 +1898,17 @@ export function createCharacter(colorIdx, look) {
   }
   const torso = add(torsoGroup, loftGeometry(quiltedSections, 36), m.jacket, [0, 0, 0]);
   torso.castShadow = true;
-  // stitch seams sunk into the creases
-  for (const y of [-0.052, 0.100, 0.252, 0.404]) {
-    const base = jacketAt(y);
-    const q = quiltAt(y);
-    add(torsoGroup, loftGeometry([
-      [y - 0.0016, base[0] + q + 0.0002, base[1] + q + 0.0002],
-      [y, base[0] + q + 0.0010, base[1] + q + 0.0010],
-      [y + 0.0016, base[0] + q + 0.0002, base[1] + q + 0.0002]
-    ], 36), m.seam, [0, 0, 0]);
+  // stitch seams sunk into the creases (puffer only)
+  if (!hoodie) {
+    for (const y of [-0.052, 0.100, 0.252, 0.404]) {
+      const base = jacketAt(y);
+      const q = quiltAt(y);
+      add(torsoGroup, loftGeometry([
+        [y - 0.0016, base[0] + q + 0.0002, base[1] + q + 0.0002],
+        [y, base[0] + q + 0.0010, base[1] + q + 0.0010],
+        [y + 0.0016, base[0] + q + 0.0002, base[1] + q + 0.0002]
+      ], 36), m.seam, [0, 0, 0]);
+    }
   }
 
   // ribbed hem: a darker band ends the jacket, so the torso does not read as
@@ -1760,22 +2010,32 @@ export function createCharacter(colorIdx, look) {
   hatLogo.castShadow = false;
   headGroup.add(hatLogo);
   // fluffy pom: a displaced ball gets the uneven silhouette a smooth sphere
-  // never has
-  const pomGeo = new THREE.IcosahedronGeometry(0.0365, 3);
-  {
-    const p = pomGeo.attributes.position;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.set(p.getX(i), p.getY(i), p.getZ(i));
-      const n = fbm2(v.x * 60 + 3, v.y * 60 + 11, 3) * 0.6 + fbm2(v.z * 95 + 7, v.x * 95 + 19, 2) * 0.4;
-      v.multiplyScalar(1 + (n - 0.5) * 0.26);
-      p.setXYZ(i, v.x, v.y, v.z);
+  // never has. The cuff beanie skips it and gets a folded band instead.
+  if (!hatDesign || hatDesign.pom !== false) {
+    const pomGeo = new THREE.IcosahedronGeometry(0.0365, 3);
+    {
+      const p = pomGeo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) {
+        v.set(p.getX(i), p.getY(i), p.getZ(i));
+        const n = fbm2(v.x * 60 + 3, v.y * 60 + 11, 3) * 0.6 + fbm2(v.z * 95 + 7, v.x * 95 + 19, 2) * 0.4;
+        v.multiplyScalar(1 + (n - 0.5) * 0.26);
+        p.setXYZ(i, v.x, v.y, v.z);
+      }
+      pomGeo.computeVertexNormals();
+      pomGeo.computeBoundingSphere();
     }
-    pomGeo.computeVertexNormals();
-    pomGeo.computeBoundingSphere();
+    const pom = add(headGroup, pomGeo, m.scarf, [0, 0.1615, 0.0420], [0.15, 0, 0.1], [1.02, 0.98, 1.02]);
+    pom.castShadow = true;
   }
-  const pom = add(headGroup, pomGeo, m.scarf, [0, 0.1615, 0.0420], [0.15, 0, 0.1], [1.02, 0.98, 1.02]);
-  pom.castShadow = true;
+  if (hatDesign && hatDesign.cuff) {
+    add(headGroup, ringLoft([
+      [0.010, 0, 0.1140, 0.1180], [0.026, 0, 0.1196, 0.1236],
+      [0.044, 0, 0.1188, 0.1228], [0.056, 0, 0.1148, 0.1188]
+    ], 44), m.beanie, [0, 0, 0]);
+    add(headGroup, new THREE.TorusGeometry(0.1162, 0.0046, 8, 30), m.beanieDark,
+      [0, 0.032, 0.0042], [Math.PI / 2, 0, 0]);
+  }
 
   // ---- collar / hood / drawstrings -------------------------------------
   // Narrow white hood lining around the jacket opening, the reference's white
@@ -1789,8 +2049,13 @@ export function createCharacter(colorIdx, look) {
   collar.castShadow = true;
 
   // hood bunched on the shoulders behind the head
-  add(torsoGroup, new THREE.SphereGeometry(1, 24, 16), m.jacket,
-    [0, 0.520, 0.142], [-0.24, 0, 0], [0.156, 0.098, 0.112]);
+  if (hoodie) {
+    addHoodieHood(torsoGroup, m);
+    addHoodiePocket(torsoGroup, m, jacketAt(0.115)[0], jacketAt(0.115)[1]);
+  } else {
+    add(torsoGroup, new THREE.SphereGeometry(1, 24, 16), m.jacket,
+      [0, 0.520, 0.142], [-0.24, 0, 0], [0.156, 0.098, 0.112]);
+  }
 
 
   // white drawstrings with their cord locks, one on each side of the zip
@@ -1873,12 +2138,15 @@ export function createCharacter(colorIdx, look) {
   // ---- legs -------------------------------------------------------------
   // one trouser leg over a hip and a knee bone: the knee folds smoothly instead
   // of showing the seam between two separate tubes
+  const wide = baggy ? 1.24 : 1;
   const legProfile = (t) => {
-    if (t < 0.10) return 0.083 + t * 0.135;
-    if (t < 0.42) return 0.1030 - (t - 0.10) * 0.046;
-    if (t < 0.58) return 0.0883 - (t - 0.42) * 0.021;
-    if (t < 0.88) return 0.0849 - (t - 0.58) * 0.030;
-    return 0.0759 - (t - 0.88) * 0.072;
+    let r;
+    if (t < 0.10) r = 0.083 + t * 0.135;
+    else if (t < 0.42) r = 0.1030 - (t - 0.10) * 0.046;
+    else if (t < 0.58) r = 0.0883 - (t - 0.42) * 0.021;
+    else if (t < 0.88) r = 0.0849 - (t - 0.58) * 0.030;
+    else r = 0.0759 - (t - 0.88) * 0.072;
+    return r * wide;
   };
 
   function makeLeg(side) {
@@ -1900,10 +2168,17 @@ export function createCharacter(colorIdx, look) {
 
     // One continuous sneaker: foot-shaped upper, light toe box, padded collar,
     // laces and a two-layer sole. The same builder feeds the locker thumbnail.
+    // baggy cuts stack over the boot: a cuff band plus a cargo pocket on the
+    // thigh, both parented to the leg so they move with the stride
+    if (baggy) {
+      addCuffBand(knee, m, 0, 0, -0.205, 0.086);
+      if (pantsDesign.fit === 'cargo') addCargoPocket(hip, m, side, 0.132, -0.170, 0);
+    }
+
     const foot = new THREE.Group();
     foot.position.y = -0.300;
     knee.add(foot);
-    foot.add(buildSneaker(m));
+    foot.add(buildSneaker(m, bootDesign));
     return { hip, knee, foot };
   }
   const legR = makeLeg(1);

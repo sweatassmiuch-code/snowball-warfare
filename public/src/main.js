@@ -1,15 +1,17 @@
 import * as THREE from '../vendor/three.module.js';
 import {
-  PLAYER, BALL, WORLD, RESPAWN_MS, WIND, TEAMS, TEAM_WIN_SCORE,
+  PLAYER, BALL, WORLD, RESPAWN_MS, WIND, TEAMS, ROUND_WIN_SCORE,
+  ROUNDS_TO_WIN, ROUND_TIME_MS,
   terrainHeight, terrainNormal, terrainSlope, resolvePlayerCollision, clampToWorld,
   setActiveMap, activeMapId
 } from '../shared/world.js';
+import { POINTS_PER_KILL, POINTS_ROUND_WIN, POINTS_MATCH_WIN } from '../shared/sim.js';
 import { createWorld } from './scene.js';
 import { createEffects } from './fx.js';
 import { createAudio } from './audio.js';
 import { createRadio } from './radio.js';
 import { createCharacter, makeNameTag, createViewModel, characterColor, createLockerItem, LOOK_PALETTES } from './character.js';
-import { hostGame } from './net.js';
+import { hostGame, joinGame, makeCode } from './net.js';
 import { createPresence } from './presence.js';
 
 // ---------------------------------------------------------------------------
@@ -76,25 +78,53 @@ window.addEventListener('keydown', tryHandheldFullscreen);
 // above does the real work. It must not consume that attempt.
 if (handheld) goImmersive();
 const ui = {
-  hud: $('hud'), menu: $('menu'), loading: $('loading'), loadingText: $('loadingText'), loadingBar: $('loadingBar'),
+  hud: $('hud'), menu: $('menu'), loading: $('loading'), loadingText: $('loadingText'), loadingBar: $('loadingBar'), loadingPct: $('loadingPct'),
   hostBtn: $('hostBtn'),
-  qualitySel: $('qualitySel'), botsSel: $('botsSel'), sensRange: $('sensRange'), volRange: $('volRange'),
+  qualitySel: $('qualitySel'), sensRange: $('sensRange'), volRange: $('volRange'),
   sensVal: $('sensVal'), volVal: $('volVal'), menuStatus: $('menuStatus'),
   onlineCount: $('onlineCount'), pingVal: $('pingVal'),
+  modeBtn: $('modeBtn'), parkModeBtn: $('parkModeBtn'),
+  modeName: $('modeName'), modeFormat: $('modeFormat'),
+  deployLabel: $('deployLabel'), deploySub: $('deploySub'),
+  parkModeName: $('parkModeName'), parkModeFormat: $('parkModeFormat'), parkDeployLabel: $('parkDeployLabel'),
+  modes: $('modes'), modesClose: $('modesClose'), modesPlay: $('modesPlay'), modesHint: $('modesHint'),
+  joinCode: $('joinCode'), joinBtn: $('joinBtn'),
+  lineup: $('lineup'), lineupKicker: $('lineupKicker'), lineupRound: $('lineupRound'),
+  lineupRed: $('lineupRed'), lineupBlue: $('lineupBlue'),
+  lineupRedRoster: $('lineupRedRoster'), lineupBlueRoster: $('lineupBlueRoster'),
+  lineupCount: $('lineupCount'), lineupFormat: $('lineupFormat'),
+  pauseRoom: $('pauseRoom'), roomCode: $('roomCode'), copyRoomBtn: $('copyRoomBtn'), briefFormat: $('briefFormat'),
+  matchmaking: $('matchmaking'), mmTitle: $('mmTitle'), mmSub: $('mmSub'), mmChar: $('mmChar'),
+  mmCount: $('mmCount'), mmRoom: $('mmRoom'), mmCode: $('mmCode'), mmCopy: $('mmCopy'),
+  mmCancel: $('mmCancel'), mmMode: $('mmMode'),
+  mapVote: $('mapVote'), mvCards: $('mvCards'), mvTimer: $('mvTimer'), mvMode: $('mvMode'),
+  mvVotes: $('mvVotes'), mvHint: $('mvHint'), mvTitle: $('mvTitle'),
+  teamCaption: $('teamCaption'),
   teamHud: $('teamHud'), teamRed: $('teamRed'), teamBlue: $('teamBlue'),
   redScore: $('redScore'), blueScore: $('blueScore'), scoreGoal: $('scoreGoal'),
+  roundLabel: $('roundLabel'), phaseLabel: $('phaseLabel'), roundClock: $('roundClock'), roundWins: $('roundWins'),
+  roundIntro: $('roundIntro'), riKicker: $('riKicker'), riCount: $('riCount'), riSub: $('riSub'),
   whiteoutHud: $('whiteoutHud'), woKicker: $('woKicker'), woTime: $('woTime'), woMeta: $('woMeta'), whiteoutFx: $('whiteoutFx'),
   killfeed: $('killfeed'), chargeRing: $('chargeRing'), chargeArc: $('chargeArc'), chargeWrap: $('chargeWrap'),
   chargeLabel: $('chargeLabel'), hitmarker: $('hitmarker'), scoreboard: $('scoreboard'), scoreRows: $('scoreRows'),
   pause: $('pause'), resumeBtn: $('resumeBtn'), leaveBtn: $('leaveBtn'), death: $('death'),
+  pauseKicker: $('pauseKicker'), pauseTitle: $('pauseTitle'), pauseText: $('pauseText'),
+  pauseBrief: $('pauseBrief'), briefMap: $('briefMap'), briefRound: $('briefRound'),
   deathKiller: $('deathKiller'), respawnBar: $('respawnBar'), respawnText: $('respawnText'),
   matchBanner: $('matchBanner'), matchText: $('matchText'), matchSub: $('matchSub'),
+  matchKicker: $('matchKicker'), matchActions: $('matchActions'),
+  podium: $('podium'), podiumPoints: $('podiumPoints'),
+  podiumNext: $('podiumNext'), podiumNextVal: $('podiumNextVal'),
+  pointsVal: $('pointsVal'), menuCoins: $('menuCoins'),
+  rematchBtn: $('rematchBtn'), matchMenuBtn: $('matchMenuBtn'),
   muteBtn: $('muteBtn'), menuBtn: $('menuBtn'), toast: $('toast'),
   staminaFill: $('staminaFill'), staminaWrap: $('staminaWrap'),
   perfChip: $('perfChip'), fpsVal: $('fpsVal'), fpsScale: $('fpsScale'),
   preview: $('preview'), playerLabel: $('playerLabel'), lookSummary: $('lookSummary'), lookDots: $('lookDots'),
   customizeBtn: $('customizeBtn'), customize: $('customize'), customizeClose: $('customizeClose'),
   lockerMain: $('lockerMain'), lockerDetail: $('lockerDetail'), lockerGrid: $('lockerGrid'),
+  shop: $('shop'), shopSets: $('shopSets'), shopItems: $('shopItems'),
+  shopCoins: $('shopCoins'), shopClose: $('shopClose'),
   lockerDetailTitle: $('lockerDetailTitle'), lockerDetailBody: $('lockerDetailBody'),
   lockerBack: $('lockerBack'), lockerSpinL: $('lockerSpinL'), lockerSpinR: $('lockerSpinR'),
   fpsToggle: $('fpsToggle'), optionsBtn: $('optionsBtn'),
@@ -107,13 +137,13 @@ const ui = {
   friendsPanel: $('friendsPanel'), friendsClose: $('friendsClose'), friendsBadge: $('friendsBadge'),
   friendForm: $('friendForm'), friendName: $('friendName'), friendsList: $('friendsList'),
   friendsEmpty: $('friendsEmpty'), friendsInvite: $('friendsInvite'), friendsOwner: $('friendsOwner'),
-  profileBtn: $('profileBtn'), profileAvatar: $('profileAvatar'), profileInitial: $('profileInitial'),
+  profileBtn: $('profileBtn'), profileAvatar: $('profileAvatar'), profileFace: $('profileFace'), profileInitial: $('profileInitial'),
   profileName: $('profileName'), profileSub: $('profileSub'),
   accountPanel: $('accountPanel'), accountClose: $('accountClose'), accountTitle: $('accountTitle'),
   authSignedOut: $('authSignedOut'), authSignedIn: $('authSignedIn'),
   signInForm: $('signInForm'), signInId: $('signInId'), signInPass: $('signInPass'), signInError: $('signInError'),
   signUpForm: $('signUpForm'), signUpName: $('signUpName'), signUpEmail: $('signUpEmail'), signUpPass: $('signUpPass'), signUpError: $('signUpError'),
-  authAvatar: $('authAvatar'), authName: $('authName'), authEmail: $('authEmail'),
+  authAvatar: $('authAvatar'), authFace: $('authFace'), authInitial: $('authInitial'), authName: $('authName'), authEmail: $('authEmail'),
   authFriendCount: $('authFriendCount'), authSince: $('authSince'), signOutBtn: $('signOutBtn'),
   stick: $('stick'), stickKnob: $('stickKnob'),
   touchSprint: $('touchSprint'), touchDuck: $('touchDuck'), touchJump: $('touchJump'),
@@ -124,11 +154,12 @@ const ui = {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
-const defaults = { name: '', guestName: '', park: 'yard', sens: 1, vol: 0.8, quality: 'high', bots: 3, showFps: false, lookVersion: 2, friends: [], look: { j: 0, s: 0, k: 0, h: 0, b: 0, g: 0, p: 0 } };
+const defaults = { name: '', guestName: '', park: 'yard', mode: 'team', sens: 1, vol: 0.8, quality: 'high', showFps: false, lookVersion: 2, friends: [], unlocked: [], look: { j: 0, s: 0, k: 0, h: 0, b: 0, g: 0, p: 0 } };
 let settings = { ...defaults };
 try {
   settings = { ...defaults, ...JSON.parse(localStorage.getItem('sbw.settings') || '{}') };
 } catch {}
+if (!Array.isArray(settings.unlocked)) settings.unlocked = [];
 function saveSettings() {
   try { localStorage.setItem('sbw.settings', JSON.stringify(settings)); } catch {}
 }
@@ -141,6 +172,32 @@ if (settings.lookVersion !== 2) {
 } else {
   settings.look = { ...defaults.look, ...(settings.look || {}) };
 }
+
+// Three match formats. Team Battle is the classic 5v5; DUEL and DUO shrink
+// both teams and let one friend join the host's side before bots fill the rest.
+const MODES = {
+  team: {
+    id: 'team', name: 'TEAM BATTLE', short: 'TEAM', size: 5, label: '5 VS 5',
+    deploy: 'DEPLOY TEAM', sub: 'MATCHMAKING · 5 VS 5',
+    hint: 'Bots hold every open slot on both sides.',
+    desc: 'The classic Snowdown team fight.'
+  },
+  duo: {
+    id: 'duo', name: '2V2 DUO', short: '2V2', size: 2, label: '2 VS 2',
+    deploy: 'FIND DUO', sub: 'MATCHMAKING · 2 VS 2',
+    hint: 'Invite a friend to your side; two bots fill the other team.',
+    desc: 'Ride with a friend against two opponents.'
+  },
+  duel: {
+    id: 'duel', name: '1V1 DUEL', short: '1V1', size: 1, label: '1 VS 1',
+    deploy: 'START DUEL', sub: 'MATCHMAKING · 1 VS 1',
+    hint: 'Invite one friend, or let a bot take the other side.',
+    desc: 'Head to head, one rider against one rider.'
+  }
+};
+if (!MODES[settings.mode]) settings.mode = 'team';
+let gameMode = MODES[settings.mode];
+
 // The scene is built once per page around one map, so a map switch reloads
 // with ?map=<id> instead of showing the wrong snow under the chosen name.
 if (mapParam) {
@@ -155,7 +212,6 @@ if (settings.park !== activeMapId()) {
 ui.sensRange.value = settings.sens;
 ui.volRange.value = settings.vol;
 ui.qualitySel.value = settings.quality;
-ui.botsSel.value = String(settings.bots);
 ui.sensVal.textContent = Number(settings.sens).toFixed(2);
 ui.volVal.textContent = Math.round(settings.vol * 100) + '%';
 ui.perfChip.classList.toggle('hidden', !settings.showFps);
@@ -450,6 +506,9 @@ applyQuality(settings.quality);
 // ---------------------------------------------------------------------------
 const G = {
   mode: 'menu',
+  matchMode: 'team',
+  teamSize: 5,
+  guestLobby: false,
   session: null,
   selfId: null,
   roster: new Map(),
@@ -484,6 +543,14 @@ const G = {
   fovKick: 0,
   menuT: Math.random() * 20,
   matchEnd: false,
+  phase: 'lobby',
+  round: 1,
+  roundWins: { red: 0, blue: 0 },
+  roundTime: ROUND_TIME_MS,
+  phaseEnds: 0,
+  suddenDeath: false,
+  matchOver: false,
+  earned: 0,
   selfTeam: null,
   teamScores: { red: 0, blue: 0 },
   zone: null,
@@ -582,6 +649,34 @@ function teamColorIdx(team, id) {
   return TEAMS[team] ? TEAMS[team].jacket : characterColor(id);
 }
 
+// Bots have no saved locker, so each one gets a stable, readable look from its
+// id. The jacket is still forced to the team colour by teamLook().
+function botLook(id) {
+  let n = 2166136261;
+  for (const ch of String(id || 'bot')) n = Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return {
+    h: n % 6, s: (n >>> 3) % 6, k: (n >>> 6) % 6,
+    b: (n >>> 9) % 6, g: (n >>> 12) % 6, p: (n >>> 15) % 6, j: 0
+  };
+}
+
+function activeMode() {
+  return MODES[G.matchMode] || gameMode;
+}
+
+function activeTeamSize() {
+  return Math.max(1, Math.min(5, Number(G.teamSize) || activeMode().size || 5));
+}
+
+function activeFormat() {
+  const size = activeTeamSize();
+  return `${size} VS ${size}`;
+}
+
+function activeMatchup() {
+  return `${activeFormat()} · ${activeMode().name}`;
+}
+
 function syncSelfTeam(announce = false) {
   const info = G.selfId ? G.roster.get(G.selfId) : null;
   const team = info?.team === 'red' || info?.team === 'blue' ? info.team : null;
@@ -593,6 +688,21 @@ function syncSelfTeam(announce = false) {
   updateTeamHud();
 }
 
+function phaseName() {
+  if (G.matchOver || G.phase === 'matchEnd') return 'MATCH OVER';
+  if (G.phase === 'roundEnd') return 'ROUND OVER';
+  if (G.phase === 'countdown') return 'DEPLOYING';
+  if (G.phase === 'lobby') return 'READY';
+  if (G.suddenDeath) return 'SUDDEN DEATH';
+  if (G.zone && G.zone.phase >= 1) return 'WHITEOUT';
+  return 'LIVE';
+}
+
+function formatClock(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+}
+
 function updateTeamHud() {
   if (!ui.teamHud) return;
   const live = !!G.session && !!G.selfTeam;
@@ -602,9 +712,705 @@ function updateTeamHud() {
   ui.blueScore.textContent = String(G.teamScores.blue || 0);
   ui.teamRed.classList.toggle('is-mine', G.selfTeam === 'red');
   ui.teamBlue.classList.toggle('is-mine', G.selfTeam === 'blue');
+  if (ui.roundLabel) ui.roundLabel.textContent = `ROUND ${G.round} / ${ROUNDS_TO_WIN * 2 - 1}`;
+  if (ui.phaseLabel) ui.phaseLabel.textContent = phaseName();
+  if (ui.roundClock) ui.roundClock.textContent = G.phase === 'lobby' ? formatClock(ROUND_TIME_MS) : formatClock(G.roundTime);
+  if (ui.roundWins) ui.roundWins.textContent = `ROUNDS ${G.roundWins.red || 0} – ${G.roundWins.blue || 0}`;
 }
 
-if (ui.scoreGoal) ui.scoreGoal.textContent = `FIRST TO ${TEAM_WIN_SCORE} TEAM ELIMINATIONS`;
+if (ui.scoreGoal) ui.scoreGoal.textContent = `5 VS 5 · BEST OF ${ROUNDS_TO_WIN * 2 - 1} · FIRST TO ${ROUND_WIN_SCORE}`;
+
+function clearProjectileVisuals() {
+  for (const [, pr] of G.projectiles) scene.remove(pr.mesh);
+  G.projectiles.clear();
+}
+
+function showRoundIntro(seconds = 4.5) {
+  const size = activeTeamSize();
+  ui.riKicker.textContent = `ROUND ${G.round}`;
+  ui.riCount.textContent = String(Math.max(1, Math.ceil(seconds)));
+  ui.riSub.textContent = `RED VS BLUE · ${size} VS ${size} · FIRST TO ${ROUND_WIN_SCORE}`;
+  // Every match opens on the full team sheet. Later rounds keep the short
+  // countdown so the lineup stays a start-of-match moment, not a screensaver.
+  if (G.round === 1 && showLineup(seconds)) return;
+  hideLineup();
+  ui.roundIntro.classList.remove('hidden');
+}
+
+function hideRoundIntro() {
+  ui.roundIntro?.classList.add('hidden');
+}
+
+function syncModeUi() {
+  const mode = gameMode;
+  if (ui.modeName) ui.modeName.textContent = mode.name;
+  if (ui.modeFormat) ui.modeFormat.textContent = mode.label;
+  if (ui.deployLabel) ui.deployLabel.textContent = mode.deploy;
+  if (ui.deploySub) ui.deploySub.textContent = mode.sub;
+  if (ui.parkModeName) ui.parkModeName.textContent = mode.name;
+  if (ui.parkModeFormat) ui.parkModeFormat.textContent = mode.label;
+  if (ui.parkDeployLabel) ui.parkDeployLabel.textContent = mode.deploy;
+  if (ui.modesHint) ui.modesHint.textContent = mode.hint;
+  if (ui.scoreGoal) ui.scoreGoal.textContent = `${mode.label} · BEST OF ${ROUNDS_TO_WIN * 2 - 1} · FIRST TO ${ROUND_WIN_SCORE}`;
+  if (ui.teamCaption) ui.teamCaption.textContent = `TEAM KILLS · ${mode.label}`;
+  if (ui.briefFormat) ui.briefFormat.textContent = `BEST OF ${ROUNDS_TO_WIN * 2 - 1}`;
+  document.querySelectorAll('.mode-tile').forEach((tile) => {
+    tile.classList.toggle('is-on', tile.dataset.mode === mode.id);
+  });
+}
+
+function setGameMode(id) {
+  const next = MODES[id];
+  if (!next) return;
+  gameMode = next;
+  settings.mode = next.id;
+  saveSettings();
+  syncModeUi();
+  audio.ui();
+}
+
+function paintModeArt() {
+  const self = settings.look;
+  const bot = botLook('mode-card-blue');
+  const red = lockerThumbs.rider('red', self, 'mode-red');
+  const blue = lockerThumbs.rider('blue', bot, 'mode-blue');
+  const html = `${red ? `<img src="${red}" alt="" draggable="false" />` : ''}${blue ? `<img src="${blue}" alt="" draggable="false" />` : ''}`;
+  document.querySelectorAll('.mode-tile-figs').forEach((box) => {
+    if (!box.dataset.painted && html) {
+      box.innerHTML = html;
+      box.dataset.painted = '1';
+    }
+  });
+}
+
+function openModes() {
+  audio.init();
+  syncModeUi();
+  paintModeArt();
+  ui.modes?.classList.remove('hidden');
+}
+
+function closeModes() {
+  ui.modes?.classList.add('hidden');
+}
+
+function roomInviteUrl() {
+  const code = G.session?.code;
+  if (!code) return location.origin + location.pathname;
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('map', activeMapId());
+  url.searchParams.set('join', code);
+  return url.toString();
+}
+
+function copyRoomInvite() {
+  const code = G.session?.code;
+  if (!code) { showToast('No room code yet'); return; }
+  const text = `Come play Snowdown — ${activeMatchup()} · room ${code}\n${roomInviteUrl()}`;
+  copyText(text).then(() => {
+    showToast('Invite link copied · room ' + code);
+    audio.ui();
+  });
+}
+
+// The pre-match board: every rider on the left in red, every rider on the
+// right in blue, with the glowing seam and VS between them. It appears at the
+// start of every match and uses the real roster, including bots.
+function showLineup(seconds = 4.5) {
+  if (!ui.lineup) return false;
+  const players = [...G.roster.entries()].filter(([, p]) => p && (p.team === 'red' || p.team === 'blue'));
+  if (!players.length) return false;
+  const size = activeTeamSize();
+  const order = ([id, p]) => (id === G.selfId ? 0 : p.bot ? 2 : 1);
+  const bySide = (team) => players
+    .filter(([, p]) => p.team === team)
+    .sort((a, b) => order(a) - order(b) || String(a[1].name || '').localeCompare(String(b[1].name || '')));
+  const card = ([id, info]) => {
+    const look = info.look || botLook(id);
+    const pic = lockerThumbs.rider(info.team, look, id);
+    const tag = id === G.selfId ? 'YOU' : info.bot ? 'BOT' : 'RIDER';
+    return `<article class="lineup-card${id === G.selfId ? ' is-me' : ''}">
+      ${pic ? `<img src="${pic}" alt="" draggable="false" />` : ''}
+      <b>${escapeHtml(info.name || 'RIDER')}</b>
+      <small>${tag}</small>
+    </article>`;
+  };
+  const red = bySide('red'), blue = bySide('blue');
+  if (ui.lineupRedRoster) ui.lineupRedRoster.innerHTML = red.map(card).join('');
+  if (ui.lineupBlueRoster) ui.lineupBlueRoster.innerHTML = blue.map(card).join('');
+  ui.lineup.dataset.size = String(size);
+  if (ui.lineupKicker) ui.lineupKicker.textContent = `${activeMode().name} · ${size} VS ${size}`;
+  if (ui.lineupRound) ui.lineupRound.textContent = `ROUND ${G.round}`;
+  if (ui.lineupRed) ui.lineupRed.textContent = String(G.teamScores.red || 0);
+  if (ui.lineupBlue) ui.lineupBlue.textContent = String(G.teamScores.blue || 0);
+  if (ui.lineupFormat) ui.lineupFormat.textContent = `${activeMatchup()} · FIRST TO ${ROUND_WIN_SCORE}`;
+  if (ui.lineupCount) ui.lineupCount.textContent = String(Math.max(1, Math.ceil(seconds)));
+  ui.lineup.classList.remove('hidden');
+  ui.lineup.setAttribute('aria-hidden', 'false');
+  hideRoundIntro();
+  return true;
+}
+
+function hideLineup() {
+  if (!ui.lineup) return;
+  ui.lineup.classList.add('hidden');
+  ui.lineup.setAttribute('aria-hidden', 'true');
+}
+
+// ---------------------------------------------------------------------------
+// Matchmaking: find a room, wait for real riders, then vote on the snow.
+// The host owns the room from the first second, so friends can actually join
+// while the search is running; bots close any slot left at the end.
+// ---------------------------------------------------------------------------
+const MM = {
+  active: false,
+  role: null,
+  phase: 'idle',
+  mode: 'team',
+  teamSize: 5,
+  total: 10,
+  code: '',
+  endsAt: 0,
+  timer: 0,
+  options: [],
+  votes: new Map(),
+  voteCounts: {},
+  myVote: '',
+  chosen: '',
+  nextCode: '',
+  skipVote: false,
+  reloading: false,
+  finishSoon: false,
+  lastHumans: 0
+};
+
+const mmMode = () => MODES[MM.mode] || gameMode;
+const mmHumans = () => Math.max(1, G.session ? [...G.roster.values()].filter((p) => !p.bot).length : 1);
+const mmWaitSeconds = () => Math.max(0, Math.ceil((MM.endsAt - Date.now()) / 1000));
+
+function mmPickMaps() {
+  const pool = [...PARKS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 2).map((p) => p.id);
+}
+
+function mmPaintCharacter() {
+  if (!ui.mmChar) return;
+  const src = lockerThumbs.riderPortrait(null, settings.look, settings.name || 'you');
+  if (src) ui.mmChar.src = src;
+}
+
+function mmShowOverlay(show) {
+  ui.matchmaking?.classList.toggle('hidden', !show);
+  if (!show) ui.mapVote?.classList.add('hidden');
+}
+
+function mmHideVote() {
+  ui.mapVote?.classList.add('hidden');
+}
+
+function mmPaintSearch() {
+  const mode = mmMode();
+  if (ui.mmMode) ui.mmMode.textContent = `${mode.name} · ${MM.teamSize} VS ${MM.teamSize}`;
+  const humans = mmHumans();
+  const waiting = MM.phase === 'waiting';
+  if (ui.mmTitle) {
+    ui.mmTitle.textContent = MM.phase === 'loading'
+      ? 'Loading map...'
+      : waiting ? `Waiting for players... (${humans}/${MM.total})` : 'Finding room...';
+  }
+  if (ui.mmSub) {
+    ui.mmSub.textContent = MM.phase === 'loading'
+      ? 'Rejoining the room on the new snow...'
+      : waiting ? `Estimated wait time ${mmWaitSeconds()}s` : 'Estimated wait time 15s';
+  }
+  if (ui.mmCount) {
+    ui.mmCount.textContent = `${humans} / ${MM.total} PLAYERS`;
+    ui.mmCount.classList.toggle('hidden', !waiting && MM.phase !== 'loading');
+  }
+  if (ui.mmRoom) {
+    ui.mmRoom.classList.toggle('hidden', !waiting || !MM.code);
+    if (ui.mmCode) ui.mmCode.textContent = MM.code || '-----';
+  }
+}
+
+function mmPublish(phase, extra = {}) {
+  if (!G.session?.setLobby) return;
+  G.session.setLobby({
+    phase: phase || MM.phase,
+    mode: MM.mode,
+    teamSize: MM.teamSize,
+    total: MM.total,
+    humans: mmHumans(),
+    code: extra.code || MM.code,
+    map: extra.map || activeMapId(),
+    endsAt: MM.endsAt,
+    options: MM.options,
+    votes: MM.voteCounts,
+    chosen: MM.chosen,
+    ...extra
+  });
+}
+
+function mmStartClock() {
+  clearInterval(MM.timer);
+  MM.timer = setInterval(mmTick, 200);
+}
+
+function mmStopClock() {
+  clearInterval(MM.timer);
+  MM.timer = 0;
+}
+
+function mmTick() {
+  if (!MM.active) return;
+  const left = Math.max(0, MM.endsAt - Date.now());
+  if (MM.phase === 'waiting') {
+    const humans = mmHumans();
+    if (ui.mmTitle) ui.mmTitle.textContent = `Waiting for players... (${humans}/${MM.total})`;
+    if (ui.mmSub) ui.mmSub.textContent = `Estimated wait time ${Math.ceil(left / 1000)}s`;
+    if (ui.mmCount) ui.mmCount.textContent = `${humans} / ${MM.total} PLAYERS`;
+    if (MM.role === 'host' && left <= 0) mmFinishWaiting();
+  } else if (MM.phase === 'vote') {
+    if (ui.mvTimer) ui.mvTimer.textContent = String(Math.ceil(left / 1000));
+    if (MM.role === 'host' && left <= 0) mmFinishVote();
+  } else if (MM.phase === 'result') {
+    if (ui.mvTimer) ui.mvTimer.textContent = String(Math.ceil(left / 1000));
+    if (MM.role === 'host' && left <= 0) mmProceed(MM.chosen);
+  }
+}
+
+function mmBegin(role, mode) {
+  MM.active = true;
+  MM.role = role;
+  MM.phase = 'finding';
+  MM.mode = mode.id;
+  MM.teamSize = mode.size;
+  MM.total = mode.size * 2;
+  MM.code = '';
+  MM.endsAt = 0;
+  MM.options = [];
+  MM.votes = new Map();
+  MM.voteCounts = {};
+  MM.myVote = '';
+  MM.chosen = '';
+  MM.nextCode = '';
+  MM.skipVote = false;
+  MM.reloading = false;
+  MM.finishSoon = false;
+  MM.lastHumans = 1;
+  G.matchMode = mode.id;
+  G.teamSize = mode.size;
+  G.mode = 'menu';
+  G.guestLobby = false;
+  closeModes();
+  closeParks();
+  closePause();
+  hideRoundIntro();
+  hideLineup();
+  hideResultCard();
+  ui.menu.classList.add('hidden');
+  ui.hud.classList.add('hidden');
+  mmShowOverlay(true);
+  mmPaintCharacter();
+  mmPaintSearch();
+  mmStartClock();
+}
+
+function mmInitMatchState(session) {
+  G.session = session;
+  G.selfId = 'host';
+  G.phase = 'lobby';
+  G.round = 1;
+  G.roundWins = { red: 0, blue: 0 };
+  G.teamScores = { red: 0, blue: 0 };
+  G.roundTime = ROUND_TIME_MS;
+  G.phaseEnds = 0;
+  G.suddenDeath = false;
+  G.matchOver = false;
+  G.matchEnd = false;
+  G.earned = 0;
+  G.guestLobby = false;
+  hideRoundIntro();
+  hideLineup();
+  hideResultCard();
+  syncSelfTeam(true);
+  presence?.setState(park.id, livePlayers());
+  ui.hud.classList.add('hidden');
+  ui.menu.classList.add('hidden');
+  setMenuStatus('Ready.', 'ok');
+}
+
+async function startMatchmaking(opts = {}) {
+  if (MM.active || G.session) return;
+  const mode = gameMode;
+  audio.init();
+  audio.setVolume(settings.vol);
+  if (isTouch) goImmersive();
+  const name = playerName();
+  settings.name = name;
+  saveSettings();
+  mmBegin('host', mode);
+  MM.skipVote = !!opts.skipVote;
+  try {
+    const session = hostGame({
+      name,
+      look: settings.look,
+      teamSize: mode.size,
+      mode: mode.id,
+      map: activeMapId(),
+      roomCode: opts.roomCode || null,
+      onState: handleState,
+      onEvent: handleEvent,
+      onRoster: handleRoster,
+      onVote: mmHandleVote,
+      onError: (msg) => { setMenuStatus(msg, 'err'); showToast(msg); },
+      onClosed: () => {}
+    });
+    G.session = session;
+    session.setLobby({ phase: 'finding', mode: mode.id, teamSize: mode.size, total: mode.size * 2, humans: 1, map: activeMapId(), endsAt: 0 });
+    await Promise.all([session.start(), wait(1500)]);
+    if (!MM.active || G.session !== session) { try { session.close(); } catch {} return; }
+    mmInitMatchState(session);
+    MM.code = session.code;
+    MM.phase = 'waiting';
+    MM.endsAt = Date.now() + (opts.party ? 7000 : 15000);
+    mmPaintSearch();
+    mmPublish('waiting');
+    if (opts.party) clearPartyParams();
+    showToast('Room ' + MM.code + ' · waiting for riders');
+  } catch (err) {
+    console.error(err);
+    const msg = err.message || 'Could not open a room.';
+    MM.active = false;
+    mmStopClock();
+    mmShowOverlay(false);
+    try { G.session?.close(); } catch {}
+    G.session = null;
+    ui.menu.classList.remove('hidden');
+    setMenuStatus(msg, 'err');
+    showToast(msg);
+  }
+}
+
+function mmFinishWaiting() {
+  if (!MM.active || MM.role !== 'host' || MM.phase !== 'waiting') return;
+  MM.finishSoon = false;
+  if (MM.skipVote) {
+    MM.phase = 'starting';
+    mmStartMatch();
+    return;
+  }
+  MM.phase = 'vote';
+  MM.options = mmPickMaps();
+  MM.votes = new Map();
+  MM.voteCounts = {};
+  for (const id of MM.options) MM.voteCounts[id] = 0;
+  MM.myVote = '';
+  MM.endsAt = Date.now() + 10000;
+  ui.matchmaking?.classList.add('hidden');
+  ui.mapVote?.classList.remove('hidden');
+  mmRenderVote();
+  mmPublish('vote');
+}
+
+function mmRecountVotes() {
+  MM.voteCounts = {};
+  for (const id of MM.options) MM.voteCounts[id] = 0;
+  for (const [, map] of MM.votes) {
+    if (Object.prototype.hasOwnProperty.call(MM.voteCounts, map)) MM.voteCounts[map]++;
+  }
+}
+
+function mmRenderVote() {
+  if (!ui.mvCards) return;
+  const result = MM.phase === 'result';
+  const totalVotes = Object.values(MM.voteCounts).reduce((n, v) => n + (Number(v) || 0), 0);
+  if (ui.mvTitle) ui.mvTitle.textContent = result ? 'MAP CHOSEN' : 'CHOOSE THE MAP';
+  if (ui.mvMode) ui.mvMode.textContent = `${MM.teamSize} VS ${MM.teamSize}`;
+  if (ui.mvVotes) ui.mvVotes.textContent = `${totalVotes} / ${mmHumans()} VOTES`;
+  if (ui.mvHint) ui.mvHint.textContent = result ? 'MAP LOCKED IN' : 'Majority wins · a tied vote is decided at random';
+  if (ui.mvTimer) ui.mvTimer.textContent = String(mmWaitSeconds());
+  ui.mvCards.innerHTML = MM.options.map((id) => {
+    const info = PARKS.find((p) => p.id === id) || { id, name: id.toUpperCase(), tag: 'SNOWDOWN MAP', desc: '' };
+    const count = Number(MM.voteCounts[id]) || 0;
+    const mine = MM.myVote === id;
+    const winner = result && MM.chosen === id;
+    const loser = result && MM.chosen !== id;
+    return `<button type="button" class="mv-card${mine ? ' is-mine' : ''}${winner ? ' is-winner' : ''}${loser ? ' is-loser' : ''}" data-map="${id}" style="--mv-a:${info.a || 'rgba(45, 89, 116, 0.65)'};--mv-b:${info.b || 'rgba(10, 34, 49, 0.84)'}">
+      <span class="mv-art">
+        <span class="mv-tag">MAP PREVIEW</span>
+        <span class="mv-check" aria-hidden="true">&#10003;</span>
+        <span class="mv-votecount"><b>${count}</b> VOTES</span>
+      </span>
+      <span class="mv-copy">
+        <b>${escapeHtml(info.name)}</b>
+        <small>${escapeHtml(info.tag || '')}</small>
+        <em>${escapeHtml(info.desc || '')}</em>
+      </span>
+    </button>`;
+  }).join('');
+  if (MM.phase === 'vote') {
+    ui.mvCards.querySelectorAll('.mv-card').forEach((card) => {
+      card.addEventListener('click', () => mmCastVote(card.dataset.map));
+    });
+  }
+}
+
+function mmCastVote(map) {
+  if (!MM.active || MM.phase !== 'vote' || !MM.options.includes(map)) return;
+  MM.myVote = map;
+  if (MM.role === 'guest') {
+    G.session?.vote?.(map);
+    mmRenderVote();
+  } else {
+    mmHandleVote(G.selfId || 'host', map);
+  }
+  audio.ui();
+}
+
+function mmHandleVote(id, map) {
+  if (!MM.active || MM.role !== 'host' || MM.phase !== 'vote' || !MM.options.includes(map)) return;
+  if (!G.roster.has(id)) return;
+  MM.votes.set(id, map);
+  mmRecountVotes();
+  mmRenderVote();
+  mmPublish('vote');
+}
+
+function mmFinishVote() {
+  if (!MM.active || MM.role !== 'host' || MM.phase !== 'vote') return;
+  mmRecountVotes();
+  let best = -1;
+  const leaders = [];
+  for (const id of MM.options) {
+    const count = Number(MM.voteCounts[id]) || 0;
+    if (count > best) { best = count; leaders.length = 0; leaders.push(id); }
+    else if (count === best) leaders.push(id);
+  }
+  MM.chosen = leaders[Math.floor(Math.random() * Math.max(1, leaders.length))] || MM.options[0];
+  MM.phase = 'result';
+  MM.endsAt = Date.now() + 2200;
+  mmRenderVote();
+  mmPublish('result');
+}
+
+function mmStartMatch() {
+  if (!MM.active || MM.role !== 'host') return;
+  MM.phase = 'starting';
+  mmPublish('starting');
+  MM.active = false;
+  mmStopClock();
+  mmShowOverlay(false);
+  G.mode = 'playing';
+  ui.hud.classList.remove('hidden');
+  ui.menu.classList.add('hidden');
+  closePause();
+  hideRoundIntro();
+  hideLineup();
+  hideResultCard();
+  syncSelfTeam(true);
+  showToast('ROOM FOUND · ' + activeMatchup());
+  setTimeout(() => { G.session?.armMatch?.(); }, 320);
+}
+
+function mmProceed(map) {
+  if (!MM.active || MM.role !== 'host' || MM.phase !== 'result' || !map) return;
+  if (map === activeMapId()) {
+    mmStartMatch();
+    return;
+  }
+  // The arena is built around one map per page. Hand the party a fresh room
+  // code, then reload both sides onto the voted snow.
+  MM.phase = 'loading';
+  MM.nextCode = makeCode(5);
+  mmPublish('loading', { map, code: MM.nextCode });
+  mmShowOverlay(true);
+  ui.mapVote?.classList.add('hidden');
+  if (ui.mmTitle) ui.mmTitle.textContent = 'Loading map...';
+  if (ui.mmSub) ui.mmSub.textContent = 'Rejoining the room on the new snow...';
+  if (ui.mmCount) ui.mmCount.classList.add('hidden');
+  if (ui.mmRoom) ui.mmRoom.classList.add('hidden');
+  mmStopClock();
+  MM.reloading = true;
+  setTimeout(() => {
+    const session = G.session;
+    G.session = null;
+    try { session?.close(); } catch {}
+    const url = new URL(location.href);
+    url.searchParams.set('map', map);
+    url.searchParams.set('partyHost', '1');
+    url.searchParams.set('partyCode', MM.nextCode);
+    url.searchParams.set('mode', MM.mode);
+    url.searchParams.delete('join');
+    location.assign(url.toString());
+  }, 700);
+}
+
+function mmApplyLobby(state) {
+  if (!state || typeof state !== 'object') return;
+  const mode = MODES[state.mode];
+  if (mode) {
+    MM.mode = mode.id;
+    gameMode = mode;
+    G.matchMode = mode.id;
+    G.teamSize = mode.size;
+    syncModeUi();
+  }
+  MM.total = Math.max(2, Number(state.total) || MM.teamSize * 2);
+  if (state.code) MM.code = state.code;
+  MM.endsAt = Number(state.endsAt) || 0;
+  MM.options = Array.isArray(state.options) ? state.options.slice(0, 2) : MM.options;
+  if (state.votes && typeof state.votes === 'object') MM.voteCounts = state.votes;
+  if (state.chosen) MM.chosen = state.chosen;
+  const phase = String(state.phase || 'waiting');
+  if (phase === 'finding' || phase === 'waiting' || phase === 'loading') {
+    MM.phase = phase;
+    ui.mapVote?.classList.add('hidden');
+    ui.matchmaking?.classList.remove('hidden');
+    mmPaintSearch();
+    if (phase === 'loading') {
+      if (MM.reloading) return;
+      MM.reloading = true;
+      const map = state.map, code = state.code, m = state.mode || MM.mode;
+      setTimeout(() => {
+        if (!map || !code) return;
+        const url = new URL(location.href);
+        url.searchParams.set('map', map);
+        url.searchParams.set('partyJoin', code);
+        url.searchParams.set('mode', m);
+        url.searchParams.delete('join');
+        location.assign(url.toString());
+      }, 320);
+    }
+  } else if (phase === 'vote' || phase === 'result') {
+    MM.phase = phase;
+    ui.matchmaking?.classList.add('hidden');
+    ui.mapVote?.classList.remove('hidden');
+    mmRenderVote();
+  } else if (phase === 'starting') {
+    MM.active = false;
+    mmStopClock();
+    mmShowOverlay(false);
+  }
+}
+
+function mmCancel() {
+  if (!MM.active && !G.session) return;
+  const wasActive = MM.active;
+  MM.active = false;
+  mmStopClock();
+  mmShowOverlay(false);
+  if (!G.session) {
+    ui.menu.classList.remove('hidden');
+    return;
+  }
+  leaveGame(wasActive ? 'Search cancelled.' : '');
+}
+
+syncModeUi();
+
+// ---------------------------------------------------------------------------
+// Round result: a podium of the round's (or the match's) best shots, the
+// points earned, and a live countdown to the next round. Both cards are on a
+// clock, so nobody has to press anything to keep playing.
+// ---------------------------------------------------------------------------
+function renderPodium(top, selfId) {
+  if (!ui.podium) return;
+  if (!Array.isArray(top) || !top.length) { ui.podium.classList.add('hidden'); return; }
+  const slots = [top[1], top[0], top[2]];
+  const places = [2, 1, 3];
+  ui.podium.innerHTML = slots.map((p, i) => {
+    if (!p) return '';
+    const team = p.team === 'blue' ? 'blue' : 'red';
+    return `<div class="podium-slot place-${places[i]} ${team}${p.id === selfId ? ' is-me' : ''}">
+      <span class="podium-kills">${p.k}<i>K</i></span>
+      <span class="podium-bar" aria-hidden="true"></span>
+      <span class="podium-name">${escapeHtml(p.name)}${p.bot ? '&nbsp;<i class="podium-bot">BOT</i>' : ''}</span>
+      <span class="podium-place">${places[i]}</span>
+    </div>`;
+  }).join('');
+  ui.podium.classList.remove('hidden');
+}
+
+function showResultCard({ kicker, title, sub, top, points = 0, next = 0, nextLabel = 'NEW ROUND IN', actions = false }) {
+  renderPodium(top, G.selfId);
+  if (ui.podiumPoints) {
+    ui.podiumPoints.classList.toggle('hidden', !points);
+    ui.podiumPoints.textContent = `+${points} SNOWZ`;
+  }
+  if (ui.podiumNext) {
+    ui.podiumNext.classList.toggle('hidden', !next);
+    const label = ui.podiumNext.querySelector('span');
+    if (label) label.textContent = nextLabel;
+    if (ui.podiumNextVal) ui.podiumNextVal.textContent = String(next);
+  }
+  ui.matchKicker.textContent = kicker;
+  ui.matchText.textContent = title;
+  ui.matchSub.textContent = sub;
+  ui.matchBanner.classList.toggle('results', !!actions);
+  ui.matchActions.classList.toggle('hidden', !actions);
+  ui.matchBanner.classList.remove('hidden');
+}
+
+function hideResultCard() {
+  ui.matchBanner.classList.add('hidden');
+  ui.matchBanner.classList.remove('results');
+  ui.matchActions.classList.add('hidden');
+  ui.podium?.classList.add('hidden');
+  ui.podiumPoints?.classList.add('hidden');
+  ui.podiumNext?.classList.add('hidden');
+}
+
+function showMatchResult(msg) {
+  const wins = msg.wins || G.roundWins;
+  G.roundWins = { red: Number(wins.red) || 0, blue: Number(wins.blue) || 0 };
+  G.matchOver = true;
+  G.matchEnd = true;
+  G.phase = 'matchEnd';
+  G.mode = 'results';
+  G.phaseEnds = (Number(msg.next) || 0) * 1000;
+  if (msg.winner?.id && msg.winner.id === G.selfTeam) {
+    G.earned += POINTS_MATCH_WIN;
+    addPoints(POINTS_MATCH_WIN);
+  }
+  hideRoundIntro();
+  ui.death.classList.add('hidden');
+  ui.pause.classList.add('hidden');
+  ui.toast.innerHTML = '';
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch {}
+  showResultCard({
+    kicker: 'MATCH OVER',
+    title: `${msg.winner?.name || 'WINNER'} WINS`,
+    sub: `ROUNDS ${G.roundWins.red} – ${G.roundWins.blue} · ${activeMatchup()} · FIRST TO ${ROUND_WIN_SCORE}`,
+    top: msg.top,
+    points: G.earned,
+    next: Number(msg.next) || 0,
+    nextLabel: 'NEW MATCH IN',
+    actions: true
+  });
+  updateTeamHud();
+  audio.matchEnd();
+}
+
+// A fresh match runs on its own; if the pointer lock was dropped for the
+// result card, the next click takes it back.
+function resumeAfterResults() {
+  closePause();
+  ui.death.classList.add('hidden');
+  if (!G.session) return;
+  G.mode = 'playing';
+  if (isTouch) { goImmersive(); return; }
+  if (G.dead) return;
+  const p = canvas.requestPointerLock?.();
+  if (p && p.catch) p.catch(() => {});
+  setTimeout(() => {
+    if (document.pointerLockElement !== canvas) showToast('CLICK TO AIM');
+  }, 700);
+}
 
 // ---------------------------------------------------------------------------
 // Menu wiring
@@ -626,10 +1432,6 @@ ui.qualitySel.addEventListener('change', () => {
   applyQuality(settings.quality);
   saveSettings();
 });
-ui.botsSel.addEventListener('change', () => {
-  settings.bots = Number(ui.botsSel.value);
-  saveSettings();
-});
 ui.muteBtn.addEventListener('click', () => {
   audio.init();
   audio.setMuted(!audio.isMuted());
@@ -643,6 +1445,7 @@ ui.muteBtn.addEventListener('click', () => {
 const RADIO_LEVEL = 0.35; // music under the effects, like the old bed
 const radioUi = {
   bar: $('radio'), play: $('radioPlay'), prev: $('radioPrev'), next: $('radioNext'),
+  toggle: $('radioToggle'),
   title: $('radioTitle'), artist: $('radioArtist'), count: $('radioCount')
 };
 const radio = createRadio({
@@ -663,6 +1466,18 @@ const radio = createRadio({
 radioUi.play?.addEventListener('click', () => radio.toggle());
 radioUi.next?.addEventListener('click', () => radio.next());
 radioUi.prev?.addEventListener('click', () => radio.prev());
+
+// On a phone the joystick owns the bottom-left corner, so the radio parks as a
+// single note button under the top bar and opens only when it is tapped.
+function setRadioCollapsed(collapsed) {
+  radioUi.bar?.classList.toggle('is-collapsed', collapsed);
+  radioUi.toggle?.setAttribute('aria-expanded', String(!collapsed));
+  radioUi.toggle?.setAttribute('aria-label', collapsed ? 'Show radio' : 'Hide radio');
+}
+setRadioCollapsed(isTouch);
+radioUi.toggle?.addEventListener('click', () => {
+  setRadioCollapsed(!radioUi.bar?.classList.contains('is-collapsed'));
+});
 
 // The first real gesture starts the music, the same moment the sound engine
 // wakes up. A press on the radio itself is left to its own button.
@@ -685,11 +1500,20 @@ window.addEventListener('keydown', (e) => {
 }, true);
 
 ui.menuBtn.addEventListener('click', () => {
+  if (G.matchOver) { leaveGame(); return; }
   if (document.pointerLockElement) document.exitPointerLock();
   else openPause();
 });
 ui.leaveBtn.addEventListener('click', () => leaveGame());
 ui.resumeBtn.addEventListener('click', resumeGame);
+ui.rematchBtn.addEventListener('click', () => {
+  if (!G.session) return;
+  G.matchOver = false;
+  G.session.rematch?.();
+  hideResultCard();
+  resumeAfterResults();
+});
+ui.matchMenuBtn.addEventListener('click', () => leaveGame());
 
 function setMenuStatus(text, cls = '') {
   ui.menuStatus.textContent = text;
@@ -700,6 +1524,7 @@ function setLoading(on, text = 'Loading…', progress = null) {
   ui.loading.classList.toggle('hidden', !on);
   ui.loading.classList.toggle('is-busy', on && progress == null);
   ui.loadingText.textContent = text;
+  if (ui.loadingPct) ui.loadingPct.textContent = progress == null ? 'LOADING' : Math.round(progress * 100) + '%';
   if (progress != null) ui.loadingBar.style.width = Math.round(progress * 100) + '%';
   ui.hostBtn.disabled = on;
 }
@@ -745,7 +1570,7 @@ const lockerThumbs = (() => {
     default: { p: [2.55, 1.85, 3.35], t: [0, 0.72, 0] }
   };
   const cache = new Map();
-  let renderer = null, scene = null, camera = null;
+  let renderer = null, scene = null, camera = null, floor = null;
 
   function dispose(obj) {
     obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -759,7 +1584,7 @@ const lockerThumbs = (() => {
       });
     } catch { renderer = null; return false; }
     renderer.setPixelRatio(1);
-    renderer.setSize(480, 360, false);
+    renderer.setSize(720, 540, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -790,7 +1615,7 @@ const lockerThumbs = (() => {
     const fill = new THREE.DirectionalLight(0xffe0c8, 0.8);
     fill.position.set(2.2, 0.8, 2.4);
     scene.add(fill);
-    const floor = new THREE.Mesh(
+    floor = new THREE.Mesh(
       new THREE.PlaneGeometry(9, 9),
       new THREE.ShadowMaterial({ color: 0x04121a, opacity: 0.32 })
     );
@@ -833,7 +1658,80 @@ const lockerThumbs = (() => {
     return url;
   }
 
-  return { thumb };
+  // A full rider snapshot for the mode cards, the match lineup and the join
+  // window. Same renderer and lights as the locker tiles, so a red and a blue
+  // rider read exactly like the characters on the mountain.
+  function rider(team, look, seed = '') {
+    return riderShot(team, look, seed, 'landscape');
+  }
+
+  // The wait screen has a tall, narrow character slot. A portrait render keeps
+  // the rider whole instead of cropping their arms off a landscape thumbnail.
+  function riderPortrait(team, look, seed = '') {
+    return riderShot(team, look, seed, 'portrait');
+  }
+
+  // The account avatar is the rider's own face, not a generic stock photo.
+  function riderFace(team, look, seed = '') {
+    return riderShot(team, look, seed, 'face');
+  }
+
+  function riderShot(team, look, seed = '', mode = 'landscape') {
+    const safeLook = { ...defaults.look, ...(look || {}) };
+    const key = `rider:${mode}:${team || 'self'}:${seed}:${safeLook.j}:${safeLook.s}:${safeLook.k}:${safeLook.h}:${safeLook.b}:${safeLook.g}:${safeLook.p}`;
+    if (cache.has(key)) return cache.get(key);
+    if (!ensure()) return '';
+    let ch = null;
+    try {
+      ch = createCharacter(teamColorIdx(team, seed), teamLook(team, safeLook));
+      ch.setHeldBall?.(false);
+      ch.update(0.016, { speed: 0, grounded: true, yaw: Math.PI + 0.28 });
+      scene.add(ch.root);
+      ch.root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(ch.root);
+      if (Number.isFinite(box.min.y)) ch.root.position.y -= box.min.y;
+      ch.root.updateMatrixWorld(true);
+      let lookAtY = 0.95;
+      if (mode === 'portrait') {
+        renderer.setSize(620, 900, false);
+        camera.aspect = 620 / 900;
+        camera.updateProjectionMatrix();
+        camera.position.set(1.15, 1.35, 4.2);
+        if (floor) floor.visible = false;
+      } else if (mode === 'face') {
+        renderer.setSize(512, 512, false);
+        camera.aspect = 1;
+        camera.updateProjectionMatrix();
+        camera.position.set(0.35, 1.6, 1.75);
+        lookAtY = 1.5;
+        if (floor) floor.visible = false;
+      } else {
+        renderer.setSize(720, 540, false);
+        camera.aspect = 4 / 3;
+        camera.updateProjectionMatrix();
+        camera.position.set(1.15, 1.4, 3.82);
+      }
+      camera.lookAt(0, lookAtY, 0);
+      renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL('image/png');
+      cache.set(key, url);
+      return url;
+    } catch (err) {
+      console.warn('rider thumb failed', err);
+      return '';
+    } finally {
+      if (floor) floor.visible = true;
+      renderer.setSize(720, 540, false);
+      camera.aspect = 4 / 3;
+      camera.updateProjectionMatrix();
+      if (ch) {
+        scene.remove(ch.root);
+        ch.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      }
+    }
+  }
+
+  return { thumb, rider, riderPortrait, riderFace };
 })();
 
 function lookSummary() {
@@ -841,6 +1739,13 @@ function lookSummary() {
   const h = LOOK_PALETTES.names.hat[settings.look.h % LOOK_PALETTES.hat.length] || 'Grey';
   const k = LOOK_PALETTES.names.skin[settings.look.k % LOOK_PALETTES.skin.length] || 'Light';
   return `${j} · ${h} · ${k}`;
+}
+
+function paintProfileFace() {
+  const src = lockerThumbs.riderFace(null, settings.look, playerName());
+  if (!src) return;
+  if (ui.profileFace) ui.profileFace.src = src;
+  if (ui.authFace) ui.authFace.src = src;
 }
 
 function paintLook() {
@@ -853,15 +1758,195 @@ function paintLook() {
       ui.lookDots.appendChild(chip);
     }
   }
+  paintProfileFace();
 }
+
+// ---------------------------------------------------------------------------
+// Points: earned in matches, spent in the locker's item shop. The balance is
+// device-local; the unlocks are the premium colours that came with it.
+// ---------------------------------------------------------------------------
+let wallet = 0;
+try { wallet = Math.max(0, Math.floor(Number(localStorage.getItem('sbw.points')) || 0)); } catch {}
+function saveWallet() {
+  try { localStorage.setItem('sbw.points', String(wallet)); } catch {}
+}
+function paintWallet() {
+  if (ui.pointsVal) ui.pointsVal.textContent = String(wallet);
+  if (ui.menuCoins) ui.menuCoins.textContent = String(wallet);
+  if (ui.shopCoins) ui.shopCoins.textContent = String(wallet);
+}
+function addPoints(n) {
+  const gain = Math.max(0, Math.round(Number(n) || 0));
+  if (!gain) return;
+  wallet += gain;
+  saveWallet();
+  paintWallet();
+}
+
+// ---------------------------------------------------------------------------
+// Shop catalogue. Sets of top + pants sit on top, twelve single pieces below;
+// every entry is a colour slot of the locker palettes, so a purchase shows up
+// on the rider right away and the palette colours that are not listed here
+// stay free.
+// ---------------------------------------------------------------------------
+const SHOP_ITEMS = [
+  { key: 'p', i: 3, name: 'ORBIT NYLON', price: 600, tag: 'BAGGY PANTS' },
+  { key: 'p', i: 6, name: 'DENIM DRIFT', price: 600, tag: 'CARGO PANTS' },
+  { key: 'p', i: 7, name: 'NIGHT CARGO', price: 600, tag: 'CARGO PANTS' },
+  { key: 'j', i: 5, name: 'NIGHT SURVEY', price: 800, tag: 'TOPO HOODIE' },
+  { key: 'j', i: 7, name: 'LIFT BLUE', price: 800, tag: 'HOODIE' },
+  { key: 'j', i: 6, name: 'VOLT NOISE', price: 800, tag: 'CAMO HOODIE' },
+  { key: 'h', i: 5, name: 'PURPLE POM', price: 450, tag: 'POM BEANIE' },
+  { key: 'h', i: 2, name: 'GOLD CUFF', price: 450, tag: 'CUFF BEANIE' },
+  { key: 'g', i: 4, name: 'SAND MITT', price: 350, tag: 'KNIT MITT' },
+  { key: 'g', i: 5, name: 'FOREST MITT', price: 350, tag: 'KNIT MITT' },
+  { key: 'b', i: 4, name: 'CHERRY BOOT', price: 500, tag: 'STRAP BOOT' },
+  { key: 'b', i: 5, name: 'PINE BOOT', price: 500, tag: 'STRAP BOOT' }
+];
+const SHOP_SETS = [
+  { id: 'night-survey', name: 'NIGHT SURVEY', parts: [['j', 5], ['p', 7]] },
+  { id: 'volt-noise', name: 'VOLT NOISE', parts: [['j', 6], ['p', 3]] },
+  { id: 'lift-blue', name: 'LIFT BLUE', parts: [['j', 7], ['p', 6]] }
+];
+const SET_DISCOUNT = 0.85;
+const SLOT_LABEL = { j: 'JACKET', h: 'HEADWEAR', b: 'BOOTS', g: 'GLOVES', p: 'PANTS' };
+const itemKey = (key, i) => key + ':' + i;
+const SHOP_INDEX = new Map(SHOP_ITEMS.map((it) => [itemKey(it.key, it.i), it]));
+function priceOf(slot, i) {
+  const item = SHOP_INDEX.get(itemKey(slot.key, i));
+  return item ? item.price : 0;
+}
+function isUnlocked(slot, i) {
+  const key = itemKey(slot.key, i);
+  return !SHOP_INDEX.has(key) || settings.unlocked.includes(key);
+}
+// A set costs its missing pieces with a small bundle discount, so buying one
+// piece first never makes the set more expensive than the sum of its parts.
+function setPrice(set) {
+  const missing = set.parts.reduce((sum, [key, i]) => sum + (isUnlocked(slotOf(key), i) ? 0 : priceOf(slotOf(key), i)), 0);
+  return Math.round(missing * SET_DISCOUNT / 10) * 10;
+}
+
+function unlockColour(key, i) {
+  const id = itemKey(key, i);
+  if (!settings.unlocked.includes(id)) settings.unlocked = [...settings.unlocked, id];
+}
+function equipColour(key, i) {
+  settings.look[key] = i;
+  saveSettings();
+  paintLook();
+  preview.refresh();
+}
+function buyColour(key, i) {
+  const slot = slotOf(key);
+  const price = priceOf(slot, i);
+  if (!price || isUnlocked(slot, i)) return false;
+  if (wallet < price) { showToast(`NEED ${price - wallet} MORE SNOWZ`); return false; }
+  const item = SHOP_INDEX.get(itemKey(key, i));
+  wallet -= price;
+  saveWallet();
+  unlockColour(key, i);
+  saveSettings();
+  equipColour(key, i);
+  paintWallet();
+  showToast(`UNLOCKED · ${item?.name || slot.names[i] || slot.item}`);
+  renderShop();
+  if (lockerSlotKey) renderLockerDetail(slotOf(lockerSlotKey));
+  return true;
+}
+function buySet(set) {
+  const price = setPrice(set);
+  if (!price) {
+    for (const [key, i] of set.parts) equipColour(key, i);
+    showToast(`EQUIPPED · ${set.name}`);
+    renderShop();
+    return;
+  }
+  if (wallet < price) { showToast(`NEED ${price - wallet} MORE SNOWZ`); return; }
+  wallet -= price;
+  saveWallet();
+  for (const [key, i] of set.parts) { unlockColour(key, i); equipColour(key, i); }
+  saveSettings();
+  paintWallet();
+  showToast(`UNLOCKED · ${set.name} SET`);
+  renderShop();
+}
+
+function rarityOf(price) {
+  if (price >= 750) return { key: 'legendary', label: 'LEGENDARY' };
+  if (price >= 550) return { key: 'epic', label: 'EPIC' };
+  return { key: 'rare', label: 'RARE' };
+}
+
+function pricePill(price, owned, suffix = '') {
+  if (owned) return '<span class="shop-price is-owned"><i aria-hidden="true">&#10003;</i>OWNED</span>';
+  return `<span class="shop-price"><i aria-hidden="true">&#10052;</i>${price}${suffix ? `<em>${suffix}</em>` : ''}</span>`;
+}
+
+function setCard(set) {
+  const price = setPrice(set);
+  const owned = price === 0;
+  const full = set.parts.reduce((sum, [key, i]) => sum + priceOf(slotOf(key), i), 0);
+  const rarity = rarityOf(full);
+  const [top, pants] = set.parts;
+  return `<button type="button" class="shop-set is-${rarity.key}${owned ? ' is-owned' : ''}" data-set="${set.id}">
+    <span class="shop-set-copy">
+      ${pricePill(price, owned, 'SET')}
+      <small>${rarity.label} &middot; TOP + PANTS</small>
+      <b>${set.name}</b>
+    </span>
+    <span class="shop-set-art">
+      <img src="${lockerThumbs.thumb('jacket', top[1])}" alt="" draggable="false" />
+      <img src="${lockerThumbs.thumb('pants', pants[1])}" alt="" draggable="false" />
+    </span>
+  </button>`;
+}
+
+function itemCard(item) {
+  const slot = slotOf(item.key);
+  const owned = isUnlocked(slot, item.i);
+  const rarity = rarityOf(item.price);
+  return `<button type="button" class="shop-item is-${rarity.key}${owned ? ' is-owned' : ''}" data-item="${itemKey(item.key, item.i)}">
+    ${pricePill(item.price, owned)}
+    <span class="shop-item-art"><img src="${lockerThumbs.thumb(slot.icon, item.i)}" alt="" draggable="false" /></span>
+    <span class="shop-item-tag">${rarity.label} &middot; ${item.tag || SLOT_LABEL[item.key]}</span>
+    <span class="shop-item-name">${item.name}</span>
+  </button>`;
+}
+
+function renderShop() {
+  if (ui.shopSets) ui.shopSets.innerHTML = SHOP_SETS.map(setCard).join('');
+  if (ui.shopItems) ui.shopItems.innerHTML = SHOP_ITEMS.map(itemCard).join('');
+  paintWallet();
+}
+
+function openShop() {
+  if (!ui.shop) return;
+  closeInfo();
+  closeParks();
+  ui.optionsPanel?.classList.add('hidden');
+  setCustomizer(false);
+  ui.shop.classList.remove('hidden');
+  renderShop();
+  const body = ui.shop.querySelector('.shop-body');
+  if (body) body.scrollTop = 0;
+}
+
+function closeShop() {
+  ui.shop?.classList.add('hidden');
+}
+
+paintWallet();
 
 function lockerCard(slot) {
   const idx = lookIndex(slot);
   const color = slot.list[idx];
-  const name = slot.key === 'h' ? `${slot.names[idx]} BEANIE` : slot.item;
-  return `<button type="button" class="locker-card" data-slot="${slot.key}" aria-label="${slot.label}: ${name}, ${slot.names[idx]}">
+  // The beanie is a single cap, not a colour rack: one tile, no swatch.
+  const oneCap = slot.key === 'h';
+  const name = oneCap ? 'BEANIE' : slot.item;
+  return `<button type="button" class="locker-card" data-slot="${slot.key}" aria-label="${slot.label}: ${name}">
     <span class="locker-card-art"><img src="${lockerThumbs.thumb(slot.icon, idx)}" alt="" draggable="false" /></span>
-    <span class="locker-card-swat" style="background:${colorHex(color)}"></span>
+    ${oneCap ? '' : `<span class="locker-card-swat" style="background:${colorHex(color)}"></span>`}
     <span class="locker-card-copy"><span class="locker-card-tag">${slot.label}</span><span class="locker-card-name">${name}</span></span>
   </button>`;
 }
@@ -873,14 +1958,12 @@ function renderLockerGrid() {
 
 function lockerSwatches(slot, attr = 'data-color') {
   const idx = lookIndex(slot);
-  return slot.list.map((color, i) => `<button type="button" class="locker-sw${i === idx ? ' is-on' : ''}" ${attr}="${i}" style="--sw:${colorHex(color)}" aria-label="${slot.names[i] || String(i + 1)}" aria-pressed="${i === idx}"></button>`).join('');
-}
-
-function shopTile() {
-  return `<div class="locker-item is-shop" aria-hidden="true">
-    <span class="locker-shop-icon"><svg viewBox="0 0 24 24"><path d="M5.5 8.5h13l1 11.5h-15l1-11.5Z"/><path d="M9 8.5V6.4a3 3 0 0 1 6 0v2.1"/></svg></span>
-    <span class="locker-shop-label">MORE IN THE<br />ITEM SHOP</span>
-  </div>`;
+  return slot.list.map((color, i) => {
+    const locked = !isUnlocked(slot, i);
+    const price = priceOf(slot, i);
+    const name = slot.names[i] || String(i + 1);
+    return `<button type="button" class="locker-sw${i === idx ? ' is-on' : ''}${locked ? ' is-locked' : ''}" ${attr}="${i}" style="--sw:${colorHex(color)}" aria-label="${locked ? `${name} — ${price} Snowz` : name}" aria-pressed="${i === idx}"></button>`;
+  }).join('');
 }
 
 function renderLockerDetail(slot) {
@@ -896,14 +1979,13 @@ function renderLockerDetail(slot) {
         <div class="locker-swatches">${lockerSwatches(skinSlot, 'data-skin')}</div>
       </div>
       <div class="locker-block">
-        <div class="locker-block-head"><span>HEADWEAR</span><b>${slot.names[hatIdx]} BEANIE</b></div>
+        <div class="locker-block-head"><span>HEADWEAR</span><b>BEANIE</b></div>
         <div class="locker-item-grid">
-          ${slot.list.map((color, i) => `<button type="button" class="locker-item${i === hatIdx ? ' is-on' : ''}" data-hat="${i}" style="${tintVars(color)}" aria-pressed="${i === hatIdx}" aria-label="${slot.names[i]} Beanie">
-            <span class="locker-item-art"><img src="${lockerThumbs.thumb('beanie', i)}" alt="" draggable="false" /></span>
-            ${i === hatIdx ? '<span class="locker-item-check" aria-hidden="true">&#10003;</span>' : ''}
-            <span class="locker-item-copy"><small>STANDARD</small><b>${slot.names[i]} BEANIE</b><em>FREE</em></span>
-          </button>`).join('')}
-          ${shopTile()}
+          <div class="locker-item is-on">
+            <span class="locker-item-art"><img src="${lockerThumbs.thumb('beanie', hatIdx)}" alt="" draggable="false" /></span>
+            <span class="locker-item-check" aria-hidden="true">&#10003;</span>
+            <span class="locker-item-copy"><small>CAP</small><b>BEANIE</b><em>EQUIPPED</em></span>
+          </div>
         </div>
       </div>`;
     return;
@@ -919,7 +2001,6 @@ function renderLockerDetail(slot) {
           <span class="locker-item-check" aria-hidden="true">&#10003;</span>
           <span class="locker-item-copy"><small>STANDARD</small><b>${slot.item}</b><em>FREE</em></span>
         </div>
-        ${shopTile()}
       </div>
     </div>
     <div class="locker-block">
@@ -953,6 +2034,8 @@ function applyLockerColor(key, index) {
   if (!Number.isInteger(index)) return;
   const lengths = { j: LOOK_PALETTES.jacket.length, h: LOOK_PALETTES.hat.length, k: LOOK_PALETTES.skin.length, b: LOOK_PALETTES.boots.length, g: LOOK_PALETTES.gloves.length, p: LOOK_PALETTES.pants.length };
   if (!(key in lengths)) return;
+  const slot = slotOf(key);
+  if (!isUnlocked(slot, index)) { buyColour(key, index); return; }
   if (settings.look[key] === index) return;
   settings.look[key] = index % lengths[key];
   saveSettings();
@@ -1166,6 +2249,26 @@ const preview = (() => {
 ui.customizeBtn?.addEventListener('click', () => setCustomizer(true));
 ui.customizeClose?.addEventListener('click', () => setCustomizer(false));
 ui.lockerBack?.addEventListener('click', () => showLockerMain());
+ui.shopClose?.addEventListener('click', closeShop);
+ui.shopSets?.addEventListener('click', (e) => {
+  const btn = e.target instanceof Element ? e.target.closest('[data-set]') : null;
+  if (!(btn instanceof HTMLElement)) return;
+  const set = SHOP_SETS.find((s) => s.id === btn.dataset.set);
+  if (set) buySet(set);
+});
+ui.shopItems?.addEventListener('click', (e) => {
+  const btn = e.target instanceof Element ? e.target.closest('[data-item]') : null;
+  if (!(btn instanceof HTMLElement) || !btn.dataset.item) return;
+  const [key, i] = btn.dataset.item.split(':');
+  const index = Number(i);
+  if (isUnlocked(slotOf(key), index)) {
+    equipColour(key, index);
+    showToast('EQUIPPED · ' + (SHOP_INDEX.get(btn.dataset.item)?.name || ''));
+    renderShop();
+  } else {
+    buyColour(key, index);
+  }
+});
 ui.lockerGrid?.addEventListener('click', (e) => {
   const card = e.target instanceof Element ? e.target.closest('[data-slot]') : null;
   if (card instanceof HTMLElement && card.dataset.slot) openLockerSlot(card.dataset.slot);
@@ -1187,6 +2290,11 @@ ui.lockerSpinL?.addEventListener('click', () => preview.spin(-1));
 ui.lockerSpinR?.addEventListener('click', () => preview.spin(1));
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (ui.shop && !ui.shop.classList.contains('hidden')) {
+    e.stopPropagation();
+    closeShop();
+    return;
+  }
   if (ui.accountPanel && !ui.accountPanel.classList.contains('hidden')) {
     e.stopPropagation();
     closeAccount();
@@ -1219,7 +2327,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 function setMenuTab(name) {
-  document.querySelectorAll('.c7-tab').forEach((tab) => {
+  document.querySelectorAll('.c7-tab[data-menu-tab], .c7-icon-btn[data-menu-tab]').forEach((tab) => {
     tab.classList.toggle('is-on', tab.dataset.menuTab === name);
   });
 }
@@ -1311,13 +2419,14 @@ function renderAccount() {
   ui.profileBtn?.classList.toggle('is-in', !signedOut);
   ui.profileAvatar?.style.setProperty('--av-h', String(avatarHue(user?.username || 'snowdown')));
   if (ui.profileInitial) ui.profileInitial.textContent = signedOut ? '' : userInitial(user);
+  paintProfileFace();
   if (ui.profileName) ui.profileName.textContent = user ? user.username.toUpperCase() : 'SIGN IN';
   if (ui.profileSub) ui.profileSub.textContent = user ? user.email : 'NO ACCOUNT';
   ui.authSignedOut?.classList.toggle('hidden', !signedOut);
   ui.authSignedIn?.classList.toggle('hidden', signedOut);
   if (user) {
     if (ui.authAvatar) {
-      ui.authAvatar.textContent = userInitial(user);
+      if (ui.authInitial) ui.authInitial.textContent = userInitial(user);
       ui.authAvatar.style.setProperty('--av-h', String(avatarHue(user.username)));
     }
     if (ui.authName) ui.authName.textContent = user.username;
@@ -1532,9 +2641,10 @@ function addFriend(raw) {
 document.querySelectorAll('[data-menu-tab]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const tab = btn.dataset.menuTab;
-    if (btn.classList.contains('c7-tab')) setMenuTab(tab);
+    if (btn.classList.contains('c7-tab') || btn.classList.contains('c7-icon-btn')) setMenuTab(tab);
     // the locker is a full screen layer; any other lobby tab leaves it first
     if (tab !== 'look') setCustomizer(false);
+    if (tab !== 'shop') closeShop();
     if (tab === 'look') {
       closeInfo();
       ui.optionsPanel?.classList.add('hidden');
@@ -1542,7 +2652,7 @@ document.querySelectorAll('[data-menu-tab]').forEach((btn) => {
     } else if (tab === 'modes') {
       closeInfo();
       ui.optionsPanel?.classList.remove('hidden');
-      ui.botsSel?.focus();
+      ui.qualitySel?.focus();
     } else if (tab === 'options') {
       closeInfo();
       ui.optionsPanel?.classList.toggle('hidden');
@@ -1554,6 +2664,8 @@ document.querySelectorAll('[data-menu-tab]').forEach((btn) => {
     } else if (tab === 'info') {
       ui.optionsPanel?.classList.add('hidden');
       ui.infoPanel?.classList.remove('hidden');
+    } else if (tab === 'shop') {
+      openShop();
     } else {
       closeInfo();
       ui.optionsPanel?.classList.add('hidden');
@@ -1639,7 +2751,7 @@ ui.signUpForm?.addEventListener('submit', async (e) => {
   }
 });
 ui.signOutBtn?.addEventListener('click', signOutAccount);
-ui.eventPlay?.addEventListener('click', () => openParks());
+ui.eventPlay?.addEventListener('click', () => openModes());
 ui.fullscreenBtn?.addEventListener('click', async () => {
   if (document.fullscreenElement) {
     fullscreenOptOut = true;
@@ -1693,14 +2805,14 @@ preview.show();
 // same map is counted for real; the local match is always included.
 // ---------------------------------------------------------------------------
 const PARKS = [
-  { id: 'shirakumo', name: 'PINE HOLLOW' },
-  { id: 'apex', name: 'SUMMIT SCAR' },
-  { id: 'aspen', name: 'GLACIER GULLY' },
-  { id: 'forest', name: 'BLACKPINE RIDGE' },
-  { id: 'bigair', name: 'LAUNCH RIDGE' },
-  { id: 'bellevue', name: 'FROZEN FORT' },
-  { id: 'yard', name: 'CRATE YARD' },
-  { id: 'birk', name: 'TERRACE STEPS' }
+  { id: 'shirakumo', name: 'PINE HOLLOW', tag: 'DENSE PINES · FROZEN POND', desc: 'Close lanes through the pines and a pond that never quite freezes.', a: 'rgba(22, 94, 79, 0.64)', b: 'rgba(8, 39, 47, 0.82)' },
+  { id: 'apex', name: 'SUMMIT SCAR', tag: 'RIDGE LINE · OPEN SLOPES', desc: 'A long open ridge with nowhere to hide once the whiteout rolls in.', a: 'rgba(42, 89, 129, 0.64)', b: 'rgba(12, 35, 57, 0.82)' },
+  { id: 'aspen', name: 'GLACIER GULLY', tag: 'BLUE ICE · TIGHT GULLY', desc: 'Slick glacier walls and a narrow middle made for close-range duels.', a: 'rgba(38, 123, 142, 0.62)', b: 'rgba(9, 43, 55, 0.82)' },
+  { id: 'forest', name: 'BLACKPINE RIDGE', tag: 'DEEP WOODS · LOW VISIBILITY', desc: 'Black pines swallow the light and every snowball comes out of nowhere.', a: 'rgba(28, 74, 63, 0.66)', b: 'rgba(8, 29, 30, 0.84)' },
+  { id: 'bigair', name: 'LAUNCH RIDGE', tag: 'BIG AIR · SUNSET DROP', desc: 'Huge jumps, a burning horizon and long sight lines over the kickers.', a: 'rgba(146, 86, 48, 0.6)', b: 'rgba(49, 29, 28, 0.84)' },
+  { id: 'bellevue', name: 'FROZEN FORT', tag: 'ICE WALLS · FORTIFIED', desc: 'A frozen fort with hard cover and short, brutal pushes across the yard.', a: 'rgba(58, 83, 113, 0.64)', b: 'rgba(14, 29, 45, 0.84)' },
+  { id: 'yard', name: 'CRATE YARD', tag: 'CRATES · INDUSTRIAL', desc: 'Stacked crates, tight corners and a hundred ways to get blindsided.', a: 'rgba(123, 89, 45, 0.62)', b: 'rgba(40, 31, 22, 0.84)' },
+  { id: 'birk', name: 'TERRACE STEPS', tag: 'HIGH GROUND · TERRACES', desc: 'Terraced steps reward the rider who owns the high ground.', a: 'rgba(89, 65, 121, 0.62)', b: 'rgba(28, 22, 42, 0.84)' }
 ];
 let park = PARKS[0];
 let presence = null;
@@ -1773,9 +2885,30 @@ function closeParks() {
   ui.parks?.classList.add('hidden');
 }
 
-ui.hostBtn.addEventListener('click', () => openParks());
-ui.parkRide?.addEventListener('click', () => startRide());
+ui.hostBtn.addEventListener('click', () => startMatchmaking());
+ui.parkRide?.addEventListener('click', () => startMatchmaking());
 ui.parksBack?.addEventListener('click', closeParks);
+ui.mmCancel?.addEventListener('click', mmCancel);
+ui.mmCopy?.addEventListener('click', copyRoomInvite);
+ui.modeBtn?.addEventListener('click', openModes);
+ui.parkModeBtn?.addEventListener('click', openModes);
+ui.modesClose?.addEventListener('click', closeModes);
+ui.modes?.addEventListener('click', (e) => { if (e.target === ui.modes) closeModes(); });
+ui.modesPlay?.addEventListener('click', () => { closeModes(); startMatchmaking(); });
+document.querySelectorAll('.mode-tile').forEach((tile) => {
+  tile.addEventListener('click', () => setGameMode(tile.dataset.mode));
+});
+function submitJoinCode() {
+  const code = String(ui.joinCode?.value || '').trim();
+  if (!code) { ui.menuStatus.textContent = 'Enter the room code from your invite.'; ui.menuStatus.classList.add('err'); return; }
+  closeModes();
+  joinRide(code);
+}
+ui.joinBtn?.addEventListener('click', submitJoinCode);
+ui.joinCode?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); submitJoinCode(); }
+});
+ui.copyRoomBtn?.addEventListener('click', copyRoomInvite);
 renderParks();
 selectPark(settings.park || park.id);
 if (ui.soloCount) ui.soloCount.textContent = String(livePlayers());
@@ -1799,19 +2932,25 @@ async function startRide() {
     return;
   }
   closeParks();
+  closeModes();
   audio.init();
   audio.setVolume(settings.vol);
   if (isTouch) goImmersive();
   const name = playerName();
   settings.name = name;
   saveSettings();
+  G.matchMode = gameMode.id;
+  G.teamSize = gameMode.size;
+  G.guestLobby = false;
   setMenuStatus('Dropping into ' + park.name + '…');
   setLoading(true, 'Dropping into ' + park.name + '…');
   try {
     const session = hostGame({
       name,
-      bots: settings.bots,
       look: settings.look,
+      teamSize: gameMode.size,
+      mode: gameMode.id,
+      map: activeMapId(),
       onState: handleState,
       onEvent: handleEvent,
       onRoster: handleRoster,
@@ -1824,6 +2963,20 @@ async function startRide() {
     await session.start();
     G.session = session;
     G.selfId = 'host';
+    G.matchMode = gameMode.id;
+    G.teamSize = gameMode.size;
+    G.phase = 'lobby';
+    G.round = 1;
+    G.roundWins = { red: 0, blue: 0 };
+    G.teamScores = { red: 0, blue: 0 };
+    G.roundTime = ROUND_TIME_MS;
+    G.phaseEnds = 0;
+    G.suddenDeath = false;
+    G.matchOver = false;
+    G.matchEnd = false;
+    G.earned = 0;
+    hideRoundIntro();
+    hideResultCard();
     syncSelfTeam(true);
     presence?.setState(park.id, livePlayers());
     ui.hud.classList.remove('hidden');
@@ -1845,6 +2998,270 @@ async function startRide() {
   }
 }
 
+// The other side of an invite: connect to the host's PeerJS room, wait for the
+// welcome, then sit in the ready room until the host starts the match.
+async function joinRide(rawCode) {
+  const code = String(rawCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (!code) {
+    ui.menuStatus.textContent = 'Enter the room code from your invite.';
+    ui.menuStatus.classList.add('err');
+    return;
+  }
+  closeParks();
+  closeModes();
+  audio.init();
+  audio.setVolume(settings.vol);
+  const name = playerName();
+  settings.name = name;
+  saveSettings();
+  setLoading(true, 'Joining room ' + code + '…');
+  let session = null;
+  try {
+    session = joinGame({
+      code,
+      name,
+      look: settings.look,
+      onState: handleState,
+      onEvent: handleEvent,
+      onRoster: handleRoster,
+      onError: (msg) => { setMenuStatus(msg, 'err'); showToast(msg); },
+      onClosed: (msg) => {
+        if (G.session !== session || MM.reloading) return;
+        leaveGame(msg || 'The host left the game.');
+      },
+      onReady: (info) => {
+        if (G.session !== session) return;
+        G.selfId = info.id;
+        G.matchMode = MODES[info.mode] ? info.mode : 'team';
+        G.teamSize = Math.max(1, Math.min(5, Number(info.teamSize) || MODES[G.matchMode].size));
+        gameMode = MODES[G.matchMode] || gameMode;
+        syncModeUi();
+        if (info.lobby) {
+          if (!MM.active) mmBegin('guest', gameMode);
+          MM.code = code;
+          mmApplyLobby(info.lobby);
+        }
+      }
+    });
+    G.session = session;
+    await session.start();
+    // The room's map is authoritative. A reload keeps the same overlay and
+    // auto-joins again with the host's snow underneath.
+    if (session.map && session.map !== activeMapId()) {
+      G.session = null;
+      try { session.close(); } catch {}
+      const url = new URL(location.href);
+      url.searchParams.set('map', session.map);
+      url.searchParams.set('join', code);
+      location.assign(url.toString());
+      return;
+    }
+    G.selfId = session.selfId || G.selfId;
+    G.matchMode = MODES[session.mode] ? session.mode : 'team';
+    G.teamSize = Math.max(1, Math.min(5, Number(session.teamSize) || MODES[G.matchMode].size));
+    gameMode = MODES[G.matchMode] || gameMode;
+    G.phase = 'lobby';
+    G.round = 1;
+    G.roundWins = { red: 0, blue: 0 };
+    G.teamScores = { red: 0, blue: 0 };
+    G.roundTime = ROUND_TIME_MS;
+    G.phaseEnds = 0;
+    G.suddenDeath = false;
+    G.matchOver = false;
+    G.matchEnd = false;
+    G.earned = 0;
+    hideRoundIntro();
+    hideLineup();
+    hideResultCard();
+    syncSelfTeam(true);
+    syncModeUi();
+    presence?.setState(park.id, livePlayers());
+    ui.menu.classList.add('hidden');
+    if (session.lobby && session.lobby.phase !== 'starting') {
+      if (!MM.active) mmBegin('guest', gameMode);
+      MM.code = code;
+      mmApplyLobby(session.lobby);
+    }
+    if (MM.active) {
+      G.guestLobby = false;
+      G.mode = 'menu';
+      ui.hud.classList.add('hidden');
+      closePause();
+    } else if (session.lobby?.phase === 'starting' || G.phase === 'live' || G.phase === 'countdown') {
+      G.guestLobby = false;
+      G.mode = 'playing';
+      ui.hud.classList.remove('hidden');
+      closePause();
+    } else {
+      G.guestLobby = true;
+      G.mode = 'paused';
+      ui.hud.classList.remove('hidden');
+      openGuestLobby();
+    }
+    await Promise.race([nextFrames(2), wait(2000)]);
+    setLoading(false);
+    showToast(MM.active ? 'Joined room ' + code + ' · waiting for riders' : 'Joined room ' + code + ' · ' + activeMatchup());
+  } catch (err) {
+    console.error(err);
+    setLoading(false);
+    try { session?.close(); } catch {}
+    if (G.session === session) G.session = null;
+    G.guestLobby = false;
+    ui.menu.classList.remove('hidden');
+    openModes();
+    const msg = err.message || 'Could not join the room.';
+    setMenuStatus(msg, 'err');
+    showToast(msg);
+  }
+}
+
+function clearPartyParams() {
+  const url = new URL(location.href);
+  url.searchParams.delete('partyHost');
+  url.searchParams.delete('partyCode');
+  url.searchParams.delete('partyJoin');
+  history.replaceState(null, '', url.pathname + url.search + url.hash);
+}
+
+function normalizeRoomCode(raw) {
+  return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+}
+
+// After a map vote reloads the arena, the host opens a fresh room with the
+// code that was sent to the guests and waits a short moment for them.
+async function resumePartyHost(rawCode, rawMode) {
+  const code = normalizeRoomCode(rawCode);
+  const mode = MODES[rawMode] || gameMode;
+  if (!code) { showToast('Party code missing'); return; }
+  gameMode = mode;
+  settings.mode = mode.id;
+  saveSettings();
+  setLoading(false);
+  await startMatchmaking({ roomCode: code, party: true, skipVote: true });
+}
+
+// The guest side of that reload: try the fresh code until the host has the
+// new arena open, then follow the same lobby/lineup path as a normal join.
+async function resumePartyJoin(rawCode, rawMode) {
+  const code = normalizeRoomCode(rawCode);
+  const mode = MODES[rawMode] || gameMode;
+  if (!code) return;
+  gameMode = mode;
+  settings.mode = mode.id;
+  saveSettings();
+  G.matchMode = mode.id;
+  G.teamSize = mode.size;
+  mmBegin('guest', mode);
+  MM.code = code;
+  if (ui.mmTitle) ui.mmTitle.textContent = 'Finding room...';
+  if (ui.mmSub) ui.mmSub.textContent = 'Reconnecting to your room...';
+  setLoading(false);
+  let session = null;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 7 && !session; attempt++) {
+    let candidate = null;
+    try {
+      candidate = joinGame({
+        code,
+        name: playerName(),
+        look: settings.look,
+        onState: handleState,
+        onEvent: handleEvent,
+        onRoster: handleRoster,
+        onError: (msg) => showToast(msg),
+        onClosed: (msg) => {
+          if (G.session !== candidate || MM.reloading) return;
+          leaveGame(msg || 'The host left the game.');
+        },
+        onReady: (info) => {
+          if (G.session !== candidate) return;
+          G.selfId = info.id;
+          G.matchMode = MODES[info.mode] ? info.mode : mode.id;
+          G.teamSize = Math.max(1, Math.min(5, Number(info.teamSize) || mode.size));
+          gameMode = MODES[G.matchMode] || gameMode;
+          syncModeUi();
+          if (info.lobby) mmApplyLobby(info.lobby);
+        }
+      });
+      G.session = candidate;
+      await Promise.race([
+        candidate.start(),
+        wait(8000).then(() => { throw new Error('The room did not answer.'); })
+      ]);
+      session = candidate;
+    } catch (err) {
+      lastErr = err;
+      try { candidate?.close(); } catch {}
+      if (G.session === candidate) G.session = null;
+      await wait(900 + attempt * 350);
+    }
+  }
+  if (!session) {
+    MM.active = false;
+    mmStopClock();
+    mmShowOverlay(false);
+    ui.menu.classList.remove('hidden');
+    openModes();
+    const msg = lastErr?.message || 'Could not rejoin the room.';
+    setMenuStatus(msg, 'err');
+    showToast(msg);
+    return;
+  }
+  G.session = session;
+  G.selfId = session.selfId || G.selfId;
+  G.matchMode = MODES[session.mode] ? session.mode : mode.id;
+  G.teamSize = Math.max(1, Math.min(5, Number(session.teamSize) || mode.size));
+  gameMode = MODES[G.matchMode] || gameMode;
+  if (!session.lobby || session.lobby.phase === 'waiting' || session.lobby.phase === 'finding') G.phase = 'lobby';
+  G.roundWins = { red: 0, blue: 0 };
+  G.teamScores = { red: 0, blue: 0 };
+  G.roundTime = ROUND_TIME_MS;
+  G.phaseEnds = 0;
+  G.suddenDeath = false;
+  G.matchOver = false;
+  G.matchEnd = false;
+  G.earned = 0;
+  G.guestLobby = false;
+  hideRoundIntro();
+  hideLineup();
+  hideResultCard();
+  syncSelfTeam(true);
+  syncModeUi();
+  presence?.setState(park.id, livePlayers());
+  ui.menu.classList.add('hidden');
+  if (session.lobby) {
+    if (!MM.active && session.lobby.phase !== 'starting') mmBegin('guest', gameMode);
+    mmApplyLobby(session.lobby);
+  }
+  if (!session.lobby) {
+    MM.active = false;
+    mmStopClock();
+    mmShowOverlay(false);
+    G.mode = 'playing';
+    ui.hud.classList.remove('hidden');
+    closePause();
+  } else if (session.lobby.phase === 'starting') {
+    MM.active = false;
+    mmStopClock();
+    mmShowOverlay(false);
+    G.mode = 'playing';
+    ui.hud.classList.remove('hidden');
+    closePause();
+  } else if (!MM.active) {
+    G.guestLobby = true;
+    G.mode = 'paused';
+    ui.hud.classList.remove('hidden');
+    openGuestLobby();
+  } else {
+    G.mode = 'menu';
+    ui.hud.classList.add('hidden');
+    closePause();
+  }
+  clearPartyParams();
+  setLoading(false);
+  showToast('Rejoined room ' + code + ' · ' + activeMatchup());
+}
+
 // ---------------------------------------------------------------------------
 // Session handlers
 // ---------------------------------------------------------------------------
@@ -1864,17 +3281,64 @@ function handleRoster(players) {
     }
   }
   syncSelfTeam();
+  if (MM.active) {
+    const humans = mmHumans();
+    if (MM.role === 'host' && MM.phase === 'waiting') {
+      mmPaintSearch();
+      if (humans !== MM.lastHumans) {
+        MM.lastHumans = humans;
+        mmPublish('waiting');
+      }
+      if (humans >= MM.total && !MM.finishSoon) {
+        // Let the last guest's welcome and lobby render settle before the
+        // countdown flips to the map vote.
+        MM.finishSoon = true;
+        setTimeout(() => {
+          if (MM.active && MM.role === 'host' && MM.phase === 'waiting' && mmHumans() >= MM.total) mmFinishWaiting();
+          else MM.finishSoon = false;
+        }, 850);
+      }
+    } else if (MM.role === 'guest' && (MM.phase === 'finding' || MM.phase === 'waiting')) {
+      mmPaintSearch();
+    }
+  }
 }
 
 function handleState(snap) {
   if (!snap || !snap.ps) return;
   G.scores.clear();
-  for (const [id, k, d] of snap.sc || []) G.scores.set(id, { k, d });
+  for (const [id, k, d, p] of snap.sc || []) G.scores.set(id, { k, d, p: Math.max(0, Number(p) || 0) });
   ui.onlineCount.textContent = snap.n ?? 0;
+  if (G.guestLobby && typeof snap.ph === 'string' && snap.ph !== 'lobby') {
+    G.guestLobby = false;
+    ui.resumeBtn.disabled = false;
+    closePause();
+    G.mode = 'playing';
+    showToast('MATCH IN PROGRESS · CLICK TO AIM');
+  }
+  // A rider who misses the one-shot roundStart event (for example after a
+  // map-vote reload) still enters the match from the first live snapshot.
+  if (G.mode === 'menu' && !MM.active && G.session && snap.ph && snap.ph !== 'lobby' && ui.matchmaking?.classList.contains('hidden')) {
+    G.guestLobby = false;
+    closePause();
+    G.mode = 'playing';
+    ui.hud.classList.remove('hidden');
+    ui.menu.classList.add('hidden');
+  }
   if (Array.isArray(snap.ts)) {
     G.teamScores.red = Math.max(0, Number(snap.ts[0]) || 0);
     G.teamScores.blue = Math.max(0, Number(snap.ts[1]) || 0);
   }
+  if (typeof snap.ph === 'string') G.phase = snap.ph;
+  if (Number.isFinite(snap.rd)) G.round = Math.max(1, snap.rd);
+  if (Array.isArray(snap.rw)) {
+    G.roundWins.red = Math.max(0, Number(snap.rw[0]) || 0);
+    G.roundWins.blue = Math.max(0, Number(snap.rw[1]) || 0);
+  }
+  if (snap.ph === 'live' && Number.isFinite(snap.rt)) G.roundTime = Math.max(0, snap.rt);
+  if (Number.isFinite(snap.pe)) G.phaseEnds = Math.max(0, snap.pe);
+  if (typeof snap.sd === 'boolean') G.suddenDeath = snap.sd;
+  if (snap.ph === 'matchEnd') G.matchOver = true;
   if (Number.isFinite(snap.zr)) {
     G.zone = { r: snap.zr, phase: Number(snap.zp) || 0, sec: Math.max(0, Number(snap.zs) || 0) };
   }
@@ -1913,9 +3377,6 @@ function handleState(snap) {
     else if (dead && !G.dead) dieSelf(G.killer || 'Unknown');
   }
 
-  if (snap.end > 0 && !G.matchEnd) {
-    G.matchEnd = true;
-  }
   updateScoreboardVisibility();
 }
 
@@ -1941,6 +3402,11 @@ function updateRemote(id, p) {
 
 function handleEvent(msg) {
   if (!msg || !msg.t) return;
+
+  if (msg.t === 'lobby') {
+    mmApplyLobby(msg);
+    return;
+  }
 
   if (msg.t === 'throw') {
     if (msg.own !== G.selfId) {
@@ -2001,6 +3467,8 @@ function handleEvent(msg) {
     if (msg.s === G.selfId) {
       showHitmarker(true);
       audio.killConfirm();
+      G.earned += POINTS_PER_KILL;
+      addPoints(POINTS_PER_KILL);
     }
     updateScoreboardVisibility();
     return;
@@ -2023,40 +3491,133 @@ function handleEvent(msg) {
     return;
   }
 
-  if (msg.t === 'matchEnd') {
-    G.matchEnd = true;
+  if (msg.t === 'roundStart') {
+    MM.active = false;
+    mmStopClock();
+    mmShowOverlay(false);
+    ui.hud.classList.remove('hidden');
+    G.guestLobby = false;
+    G.mode = 'playing';
+    closePause();
+    G.phase = 'countdown';
+    G.round = Math.max(1, Number(msg.round) || 1);
+    G.roundWins = { red: Number(msg.red) || 0, blue: Number(msg.blue) || 0 };
+    G.phaseEnds = (Number(msg.countdown) || 4.5) * 1000;
+    G.roundTime = ROUND_TIME_MS;
+    G.matchEnd = false;
+    G.matchOver = false;
+    G.suddenDeath = false;
+    G.teamScores.red = 0;
+    G.teamScores.blue = 0;
+    G.scores.clear();
+    G.zone = null;
+    G.chill = 0;
+    G.earned = 0;
+    clearProjectileVisuals();
+    hideResultCard();
+    if (G.guestLobby) {
+      G.guestLobby = false;
+      ui.resumeBtn.disabled = false;
+      closePause();
+      G.mode = 'playing';
+    }
+    showRoundIntro(msg.countdown || 4.5);
+    updateTeamHud();
+    return;
+  }
+
+  if (msg.t === 'roundLive') {
+    G.phase = 'live';
+    G.round = Math.max(1, Number(msg.round) || G.round);
+    hideRoundIntro();
+    hideLineup();
+    updateTeamHud();
+    showToast(`ROUND ${G.round} — LIVE`);
+    if (!isTouch && document.pointerLockElement !== canvas && G.mode === 'playing') {
+      setTimeout(() => showToast('CLICK TO AIM'), 900);
+    }
+    return;
+  }
+
+  if (msg.t === 'suddenDeath') {
+    G.suddenDeath = true;
+    showToast('SUDDEN DEATH — next elimination wins the round');
+    updateTeamHud();
+    return;
+  }
+
+  if (msg.t === 'roundEnd') {
+    G.phase = 'roundEnd';
+    G.matchEnd = false;
+    G.suddenDeath = false;
+    G.roundWins = {
+      red: Number(msg.wins?.red) || 0,
+      blue: Number(msg.wins?.blue) || 0
+    };
     if (Number.isFinite(msg.red)) G.teamScores.red = Math.max(0, msg.red);
     if (Number.isFinite(msg.blue)) G.teamScores.blue = Math.max(0, msg.blue);
-    updateTeamHud();
-    if (msg.winner?.team) {
-      ui.matchText.textContent = msg.winner.name + ' WINS';
-      ui.matchSub.textContent = `RED ${G.teamScores.red} — BLUE ${G.teamScores.blue} · first to ${TEAM_WIN_SCORE}`;
-    } else {
-      ui.matchText.textContent = (msg.winner?.name || 'WINNER') + ' WINS';
-      ui.matchSub.textContent = `${msg.score} eliminations · next round in a few seconds`;
+    G.phaseEnds = (Number(msg.next) || 0) * 1000;
+    if (!msg.matchOver && msg.winner && msg.winner === G.selfTeam) {
+      G.earned += POINTS_ROUND_WIN;
+      addPoints(POINTS_ROUND_WIN);
     }
-    ui.matchBanner.classList.remove('hidden');
-    audio.matchEnd();
+    hideRoundIntro();
+    if (!msg.matchOver) {
+      showResultCard({
+        kicker: `ROUND ${msg.round} OVER`,
+        title: `${msg.winnerName || 'WINNER'} TAKES ROUND ${msg.round}`,
+        sub: `ROUNDS ${G.roundWins.red} – ${G.roundWins.blue} · ${activeMatchup()}`,
+        top: msg.top,
+        points: G.earned,
+        next: Number(msg.next) || 0,
+        nextLabel: 'NEW ROUND IN'
+      });
+    }
+    updateTeamHud();
+    return;
+  }
+
+  if (msg.t === 'matchEnd') {
+    showMatchResult(msg);
     return;
   }
 
   if (msg.t === 'reset') {
+    const wasOver = G.matchOver;
+    if (G.guestLobby) {
+      G.guestLobby = false;
+      ui.resumeBtn.disabled = false;
+      closePause();
+      G.mode = 'playing';
+    }
+    G.phase = 'countdown';
+    G.round = Math.max(1, Number(msg.round) || 1);
+    G.roundWins = { red: Number(msg.red) || 0, blue: Number(msg.blue) || 0 };
+    G.phaseEnds = (Number(msg.countdown) || 4.5) * 1000;
+    G.roundTime = ROUND_TIME_MS;
     G.matchEnd = false;
+    G.matchOver = false;
+    G.suddenDeath = false;
     G.scores.clear();
     G.teamScores.red = 0;
     G.teamScores.blue = 0;
     G.zone = null;
     G.chill = 0;
+    if (msg.newMatch || wasOver) G.earned = 0;
+    clearProjectileVisuals();
+    hideResultCard();
+    showRoundIntro(msg.countdown || 4.5);
     updateTeamHud();
-    ui.matchBanner.classList.add('hidden');
-    // A new round starts immediately, so the next whiteout clock starts now.
-    G.session?.armWhiteout?.();
-    showToast('New round — RED vs BLUE');
+    if (wasOver) {
+      G.matchOver = false;
+      resumeAfterResults();
+      if (msg.newMatch) showToast('NEW MATCH · ROUND 1');
+    }
     return;
   }
 
   if (msg.t === 'whiteout') {
-    showToast('Whiteout inbound — get to the middle');
+    showToast('Whiteout closing — get to the middle');
     return;
   }
 
@@ -2105,6 +3666,7 @@ function disposeObject(root) {
 // ---------------------------------------------------------------------------
 function dieSelf(killer) {
   if (G.dead) return;
+  if (G.matchOver) { G.dead = true; return; }
   G.dead = true;
   G.deadAt = nowMs();
   G.deathT = 0;
@@ -2146,7 +3708,7 @@ function reviveSelf(entry) {
 }
 
 function updateDeathUI(dt) {
-  if (!G.dead) return;
+  if (!G.dead || G.matchOver) return;
   const elapsed = (nowMs() - G.deadAt) / 1000;
   const p = Math.min(1, elapsed / (RESPAWN_MS / 1000));
   ui.respawnBar.style.width = (p * 100) + '%';
@@ -2159,14 +3721,43 @@ function updateDeathUI(dt) {
 // Pause / pointer lock
 // ---------------------------------------------------------------------------
 function openPause(first = false) {
+  const mode = activeMode();
+  const size = activeTeamSize();
   ui.pause.classList.remove('hidden');
+  ui.resumeBtn.disabled = false;
   ui.resumeBtn.textContent = first ? 'START MATCH' : 'RESUME';
-  ui.pause.querySelector('h2').textContent = first ? 'READY' : 'PAUSE';
+  ui.pauseTitle.textContent = first ? 'READY' : 'PAUSE';
   const mine = G.selfTeam ? TEAMS[G.selfTeam].name : 'YOUR';
   const enemy = G.selfTeam === 'red' ? 'BLUE' : G.selfTeam === 'blue' ? 'RED' : 'OTHER';
-  ui.pause.querySelector('p').textContent = first
-    ? `Click to capture the mouse. You are on ${mine} TEAM — eliminate ${enemy} TEAM.`
+  ui.pauseKicker.textContent = first ? `${mode.name} · BEST OF ${ROUNDS_TO_WIN * 2 - 1}` : 'MATCH PAUSED';
+  ui.pauseText.textContent = first
+    ? `You are on ${mine} TEAM against ${enemy} TEAM — ${size} vs ${size}. ${mode.id === 'team' ? 'Bots hold every free slot.' : 'Invite a friend with the room code; bots take the rest.'} First to ${ROUND_WIN_SCORE} takes a round; first to ${ROUNDS_TO_WIN} rounds takes the match.`
     : 'The match keeps running. You are vulnerable.';
+  ui.pauseBrief.classList.toggle('hidden', !first);
+  if (first) {
+    if (ui.briefMap) ui.briefMap.textContent = park?.name || 'MAP';
+    if (ui.briefFormat) ui.briefFormat.textContent = `BEST OF ${ROUNDS_TO_WIN * 2 - 1}`;
+    if (ui.briefRound) ui.briefRound.textContent = `${G.round} / ${ROUNDS_TO_WIN * 2 - 1}`;
+  }
+  const code = G.session?.code || '';
+  ui.pauseRoom?.classList.toggle('hidden', !first || !code);
+  if (ui.roomCode) ui.roomCode.textContent = code || '—';
+  ui.scoreboard.classList.add('hidden');
+}
+
+function openGuestLobby() {
+  const mode = activeMode();
+  const size = activeTeamSize();
+  const code = G.session?.code || '';
+  ui.pause.classList.remove('hidden');
+  ui.resumeBtn.disabled = true;
+  ui.resumeBtn.textContent = 'WAITING FOR HOST';
+  ui.pauseTitle.textContent = 'READY';
+  ui.pauseKicker.textContent = `${mode.name} · ${size} VS ${size}`;
+  ui.pauseText.textContent = 'You joined the room. The host starts the match — invite more riders with the room code below.';
+  ui.pauseBrief.classList.add('hidden');
+  ui.pauseRoom?.classList.toggle('hidden', !code);
+  if (ui.roomCode) ui.roomCode.textContent = code || '—';
   ui.scoreboard.classList.add('hidden');
 }
 
@@ -2175,10 +3766,11 @@ function closePause() {
 }
 
 function resumeGame() {
+  if (G.matchOver || G.guestLobby) return;
   audio.init();
   audio.setVolume(settings.vol);
-  // The storm clock only starts when the player really enters the match.
-  G.session?.armWhiteout?.();
+  // The round countdown starts only when the player really enters the match.
+  G.session?.armMatch?.();
   closePause();
   if (isTouch) {
     G.mode = 'playing';
@@ -2231,10 +3823,29 @@ function leaveGame(message = '') {
   G.selfTeam = null;
   G.teamScores.red = 0;
   G.teamScores.blue = 0;
+  G.phase = 'lobby';
+  G.round = 1;
+  G.roundWins = { red: 0, blue: 0 };
+  G.roundTime = ROUND_TIME_MS;
+  G.phaseEnds = 0;
+  G.suddenDeath = false;
+  G.matchOver = false;
   ui.teamHud?.classList.add('hidden');
   whiteoutWall.visible = false;
   ui.whiteoutHud.classList.add('hidden');
   ui.whiteoutFx.classList.remove('on');
+  hideRoundIntro();
+  hideLineup();
+  hideResultCard();
+  closeModes();
+  MM.active = false;
+  MM.reloading = false;
+  mmStopClock();
+  mmShowOverlay(false);
+  ui.pauseBrief?.classList.add('hidden');
+  ui.pauseRoom?.classList.add('hidden');
+  G.guestLobby = false;
+  if (ui.resumeBtn) ui.resumeBtn.disabled = false;
 
   G.selfId = null;
   G.spawned = false;
@@ -2242,6 +3853,8 @@ function leaveGame(message = '') {
   G.deathT = 0;
   G.killer = '';
   G.matchEnd = false;
+  G.matchOver = false;
+  G.earned = 0;
   G.charging = false;
   G.charge = 0;
   G.cooldown = 0;
@@ -2315,7 +3928,7 @@ window.addEventListener('beforeunload', () => {
 // run into a slide and leaves you crouched when the skid ends.
 // ---------------------------------------------------------------------------
 function stanceReady() {
-  return !!G.session && G.mode === 'playing' && !G.dead && G.spawned;
+  return !!G.session && G.mode === 'playing' && G.phase === 'live' && !G.dead && G.spawned;
 }
 
 function syncTouchStance() {
@@ -2392,6 +4005,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (key === 'Escape') {
+    if (!ui.modes?.classList.contains('hidden')) { closeModes(); return; }
+    if (!ui.matchmaking?.classList.contains('hidden') || !ui.mapVote?.classList.contains('hidden')) { mmCancel(); return; }
     if (!ui.parks?.classList.contains('hidden')) { closeParks(); return; }
     if (G.session && G.mode === 'playing') document.exitPointerLock?.();
     return;
@@ -2450,7 +4065,7 @@ document.addEventListener('mousemove', (e) => {
 });
 
 function beginCharge() {
-  if (G.mode !== 'playing' || !G.session || G.dead) return;
+  if (G.mode !== 'playing' || G.phase !== 'live' || !G.session || G.dead) return;
   if (G.cooldown > 0 || G.charging) return;
   G.charging = true;
   G.charge = 0;
@@ -2545,6 +4160,7 @@ function setTouchMode(on) {
   if (isTouch === on) return;
   isTouch = on;
   document.body.classList.toggle('is-touch', on);
+  setRadioCollapsed(on);
   G.touchX = 0;
   G.touchY = 0;
   stickId = null;
@@ -2621,7 +4237,7 @@ function throwSnowball() {
   ui.chargeRing.classList.remove('active');
   ui.chargeLabel.classList.remove('show');
   ui.chargeWrap.classList.remove('full');
-  if (!G.session || G.dead || G.mode !== 'playing') return;
+  if (!G.session || G.dead || G.mode !== 'playing' || G.phase !== 'live') return;
 
   // a rushed throw is weaker and less accurate than a full wind-up
   const speed = 15 + power * 19;
@@ -2799,7 +4415,7 @@ function updateLocalPlayer(dt, realDt = dt) {
 
   const alive = !G.dead;
   let wishX = 0, wishZ = 0;
-  if (alive && G.mode === 'playing' && (hasMouse() || isTouch)) {
+  if (alive && G.mode === 'playing' && G.phase === 'live' && (hasMouse() || isTouch)) {
     let fwd = 0, side = 0;
     if (isTouch && Math.hypot(G.touchX, G.touchY) > 0.12) {
       fwd = -G.touchY;
@@ -3183,6 +4799,24 @@ function updateHud(dt) {
 
   if (G.cooldown > 0) G.cooldown = Math.max(0, G.cooldown - dt);
 
+  if (G.phase === 'countdown' && G.session) {
+    if (ui.lineup && !ui.lineup.classList.contains('hidden')) {
+      ui.roundIntro.classList.add('hidden');
+      if (ui.lineupCount) ui.lineupCount.textContent = String(Math.max(1, Math.ceil(G.phaseEnds / 1000)));
+    } else {
+      ui.roundIntro.classList.remove('hidden');
+      ui.riCount.textContent = String(Math.max(1, Math.ceil(G.phaseEnds / 1000)));
+    }
+  } else if (G.phase !== 'countdown') {
+    ui.roundIntro.classList.add('hidden');
+    hideLineup();
+  }
+
+  // The result card counts down on its own to the next round or match.
+  if ((G.phase === 'roundEnd' || G.phase === 'matchEnd') && ui.podiumNext && !ui.podiumNext.classList.contains('hidden')) {
+    ui.podiumNextVal.textContent = String(Math.max(0, Math.ceil((G.phaseEnds || 0) / 1000)));
+  }
+
   updateDeathUI(dt);
   if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 1.7);
   post.composite.uniforms.uDesat.value = G.dead ? Math.min(0.85, G.desat) : Math.max(0, post.composite.uniforms.uDesat.value - dt * 2);
@@ -3198,7 +4832,7 @@ function updateHud(dt) {
 
 function updateWhiteout(dt) {
   const zone = G.zone;
-  const live = !!(G.session && zone && zone.phase >= 0 && !G.matchEnd);
+  const live = !!(G.session && G.phase === 'live' && zone && zone.phase >= 0);
   const frost = post.composite.uniforms.uFrost;
 
   if (!live) {
@@ -3243,8 +4877,8 @@ function renderScoreboard(force) {
   if (!G.session) return;
   const rows = [];
   for (const [id, info] of G.roster) {
-    const sc = G.scores.get(id) || { k: 0, d: 0 };
-    rows.push({ id, name: info.name, bot: info.bot, team: info.team === 'blue' ? 'blue' : 'red', ...sc });
+    const sc = G.scores.get(id) || { k: 0, d: 0, p: 0 };
+    rows.push({ id, name: info.name, bot: info.bot, team: info.team === 'blue' ? 'blue' : 'red', p: 0, ...sc });
   }
   rows.sort((a, b) => {
     const at = a.team === 'blue' ? 1 : 0;
@@ -3268,6 +4902,7 @@ function renderScoreboard(force) {
       <span class="name"><i class="swatch" style="background:${info.css}"></i>${escapeHtml(r.name)}${r.bot ? '<span class="bot-tag">BOT</span>' : ''}</span>
       <span class="k">${r.k}</span>
       <span class="d">${r.d}</span>
+      <span class="p">${r.p || 0}</span>
     </div>`);
   });
   ui.scoreRows.innerHTML = out.join('');
@@ -3393,7 +5028,14 @@ setInterval(updateRoomInfo, 1000);
 
 // A deploy that switched maps reloads once with ?ride=1: start the chosen
 // solo round right away, after stripping the one-shot flag from the URL.
-const autoRide = params.get('ride') === '1' && !G.session;
+// A ?join=CODE invite does the same for a friend: wait for the boot gate, then
+// connect to the host's room automatically.
+const joinCodeParam = String(params.get('join') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const partyHostCode = params.get('partyHost') === '1' ? normalizeRoomCode(params.get('partyCode')) : '';
+const partyJoinCode = normalizeRoomCode(params.get('partyJoin'));
+const partyModeParam = MODES[params.get('mode')] ? params.get('mode') : '';
+const hasParty = !!(partyHostCode || partyJoinCode);
+const autoRide = params.get('ride') === '1' && !G.session && !joinCodeParam && !hasParty;
 if (autoRide) {
   const clean = new URL(location.href);
   clean.searchParams.delete('ride');
@@ -3404,7 +5046,7 @@ if (autoRide) {
 // Boot gate: the lobby appears only after fonts, menu art and the first frame
 // are ready. A ride reload keeps the same overlay and hands it to startRide.
 // ---------------------------------------------------------------------------
-const BOOT_IMAGES = ['./assets/menu-sunset.png', './assets/map-arena.jpg', './assets/menu-resort.jpg'];
+const BOOT_IMAGES = ['./assets/menu-sunset.png', './assets/map-arena.jpg', './assets/menu-resort.jpg', './assets/Schneesballwurf im Beanie-Silhouettenstil.png'];
 const BOOT_FONTS = [
   '400 24px "Knewave"',
   '500 16px "Barlow Condensed"',
@@ -3440,11 +5082,11 @@ async function runBoot(wasAutoRide) {
   let done = 0;
   const paint = (label) => setLoading(true, label, Math.min(0.96, done / total));
 
-  setLoading(true, 'LOADING THE MOUNTAIN…', 0.04);
+  setLoading(true, 'PREPARING THE MOUNTAIN', 0.04);
   await Promise.all(BOOT_IMAGES.map(async (src) => {
     await preloadBootImage(src);
     done++;
-    paint('LOADING THE MOUNTAIN…');
+    paint('PREPARING THE MOUNTAIN');
   }));
 
   done++;
@@ -3474,8 +5116,11 @@ async function runBoot(wasAutoRide) {
   if (!wasAutoRide) setLoading(false);
 }
 
-runBoot(autoRide).then(() => {
-  if (autoRide) startRide();
+runBoot(autoRide || !!joinCodeParam || hasParty).then(() => {
+  if (partyHostCode) resumePartyHost(partyHostCode, partyModeParam);
+  else if (partyJoinCode) resumePartyJoin(partyJoinCode, partyModeParam);
+  else if (joinCodeParam) joinRide(joinCodeParam);
+  else if (autoRide) startRide();
 });
 
 // Debug / automated test hooks (only with ?debug)
