@@ -125,7 +125,13 @@ const ui = {
   customizeBtn: $('customizeBtn'), customize: $('customize'), customizeClose: $('customizeClose'),
   lockerMain: $('lockerMain'), lockerDetail: $('lockerDetail'), lockerGrid: $('lockerGrid'),
   shop: $('shop'), shopSets: $('shopSets'), shopItems: $('shopItems'),
-  shopCoins: $('shopCoins'), shopClose: $('shopClose'),
+  shopCoins: $('shopCoins'), shopClose: $('shopClose'), shopDetail: $('shopDetail'),
+  shopPreview: $('shopPreview'), sdBack: $('sdBack'),
+  sdKicker: $('sdKicker'), sdTitle: $('sdTitle'), sdBuyArt: $('sdBuyArt'),
+  sdBuyKicker: $('sdBuyKicker'), sdBuyName: $('sdBuyName'), sdOldPrice: $('sdOldPrice'),
+  sdPrice: $('sdPrice'), sdDiscount: $('sdDiscount'), sdBuyBtn: $('sdBuyBtn'),
+  sdPiecesToggle: $('sdPiecesToggle'), sdPiecesLabel: $('sdPiecesLabel'), sdPieces: $('sdPieces'),
+  sdBalance: $('sdBalance'), sdSpinL: $('sdSpinL'), sdSpinR: $('sdSpinR'),
   lockerDetailTitle: $('lockerDetailTitle'), lockerDetailBody: $('lockerDetailBody'),
   lockerBack: $('lockerBack'), lockerSpinL: $('lockerSpinL'), lockerSpinR: $('lockerSpinR'),
   fpsToggle: $('fpsToggle'), optionsBtn: $('optionsBtn'),
@@ -1775,6 +1781,7 @@ function paintWallet() {
   if (ui.pointsVal) ui.pointsVal.textContent = String(wallet);
   if (ui.menuCoins) ui.menuCoins.textContent = String(wallet);
   if (ui.shopCoins) ui.shopCoins.textContent = String(wallet);
+  if (ui.sdBalance) ui.sdBalance.textContent = String(wallet);
 }
 function addPoints(n) {
   const gain = Math.max(0, Math.round(Number(n) || 0));
@@ -1861,9 +1868,9 @@ function buySet(set) {
     for (const [key, i] of set.parts) equipColour(key, i);
     showToast(`EQUIPPED · ${set.name}`);
     renderShop();
-    return;
+    return true;
   }
-  if (wallet < price) { showToast(`NEED ${price - wallet} MORE SNOWZ`); return; }
+  if (wallet < price) { showToast(`NEED ${price - wallet} MORE SNOWZ`); return false; }
   wallet -= price;
   saveWallet();
   for (const [key, i] of set.parts) { unlockColour(key, i); equipColour(key, i); }
@@ -1871,6 +1878,7 @@ function buySet(set) {
   paintWallet();
   showToast(`UNLOCKED · ${set.name} SET`);
   renderShop();
+  return true;
 }
 
 function rarityOf(price) {
@@ -1921,12 +1929,127 @@ function renderShop() {
   paintWallet();
 }
 
+// ---------------------------------------------------------------------------
+// Shop detail: one item or one set, with the rider on a live turntable. The
+// catalogue stays behind this panel, so a click never buys anything by itself.
+// ---------------------------------------------------------------------------
+let shopDetailState = null;
+let shopPiecesOpen = true;
+
+const setPartsLabel = (parts) => parts.map(([key]) => SLOT_LABEL[key]).join(' AND ');
+
+function shopDetailData() {
+  if (!shopDetailState) return null;
+  const isSet = shopDetailState.kind === 'set';
+  const set = isSet ? SHOP_SETS.find((s) => s.id === shopDetailState.setId) : null;
+  const item = isSet ? null : SHOP_INDEX.get(itemKey(shopDetailState.key, shopDetailState.i));
+  if (!set && !item) return null;
+  const parts = set ? set.parts : [[item.key, item.i]];
+  const price = set ? setPrice(set) : item.price;
+  const full = parts.reduce((sum, [key, i]) => sum + (isUnlocked(slotOf(key), i) ? 0 : priceOf(slotOf(key), i)), 0);
+  return {
+    kind: isSet ? 'set' : 'item', set, item, parts, full, price,
+    owned: set ? price === 0 : isUnlocked(slotOf(item.key), item.i),
+    equipped: parts.every(([key, i]) => settings.look[key] === i)
+  };
+}
+
+function pieceRow(key, i) {
+  const item = SHOP_INDEX.get(itemKey(key, i));
+  if (!item) return '';
+  const slot = slotOf(key);
+  const owned = isUnlocked(slot, i);
+  const rarity = rarityOf(item.price);
+  return `<button type="button" class="sd-piece" data-sd-key="${key}" data-sd-i="${i}">
+    <span class="sd-piece-art"><img src="${lockerThumbs.thumb(slot.icon, i)}" alt="" draggable="false" /></span>
+    <span class="sd-piece-copy"><small>${SLOT_LABEL[key]} &middot; ${rarity.label}</small><b>${item.name}</b></span>
+    <span class="sd-piece-state${owned ? ' is-owned' : ''}">${owned ? '&#10003; OWNED' : `&#10052; ${item.price}`}</span>
+  </button>`;
+}
+
+function renderShopDetail() {
+  const data = shopDetailData();
+  if (!data || !ui.sdTitle) return;
+  const { kind, parts, full, price, owned, equipped } = data;
+  const title = kind === 'set' ? data.set.name : data.item.name;
+  const discount = full > price && price > 0 ? Math.round((1 - price / full) * 100) : 0;
+
+  ui.sdKicker.textContent = kind === 'set'
+    ? `THE SET \u00b7 ${parts.length} ITEM${parts.length === 1 ? '' : 'S'}`
+    : `THE ${SLOT_LABEL[data.item.key]} \u00b7 1 ITEM`;
+  ui.sdTitle.textContent = title;
+  ui.sdBuyArt.innerHTML = parts
+    .map(([key, i]) => `<img src="${lockerThumbs.thumb(slotOf(key).icon, i)}" alt="" draggable="false" />`)
+    .join('');
+  ui.sdBuyKicker.textContent = kind === 'set'
+    ? `${parts.length} ITEMS \u00b7 ${setPartsLabel(parts)}`
+    : `${rarityOf(data.item.price).label} \u00b7 ${data.item.tag || SLOT_LABEL[data.item.key]}`;
+  ui.sdBuyName.textContent = kind === 'set' ? 'THE SET' : `THE ${SLOT_LABEL[data.item.key]}`;
+  ui.sdOldPrice.textContent = `${full}`;
+  ui.sdOldPrice.classList.toggle('hidden', !discount);
+  ui.sdPrice.textContent = owned ? 'OWNED' : `${price}`;
+  ui.sdPrice.classList.toggle('is-owned', owned);
+  ui.sdDiscount.textContent = discount ? `${discount}% OFF` : '';
+  ui.sdDiscount.classList.toggle('hidden', !discount);
+  ui.sdBalance.textContent = String(wallet);
+
+  const done = owned && equipped;
+  ui.sdBuyBtn.textContent = done ? 'EQUIPPED'
+    : owned ? (kind === 'set' ? 'EQUIP SET' : 'EQUIP')
+    : (kind === 'set' ? `BUY SET \u00b7 ${price} SNOWZ` : `BUY \u00b7 ${price} SNOWZ`);
+  ui.sdBuyBtn.disabled = done;
+  ui.sdBuyBtn.classList.toggle('is-equipped', done);
+
+  ui.sdPiecesToggle.classList.toggle('hidden', kind !== 'set');
+  ui.sdPiecesLabel.textContent = `EVERY PIECE, SOLD ALONE \u00b7 ${parts.length}`;
+  ui.sdPieces.innerHTML = kind === 'set' ? parts.map(([key, i]) => pieceRow(key, i)).join('') : '';
+  ui.sdPieces.classList.toggle('hidden', kind !== 'set' || !shopPiecesOpen);
+  ui.sdPiecesToggle.setAttribute('aria-expanded', String(kind === 'set' && shopPiecesOpen));
+  ui.sdPiecesToggle.querySelector('i').textContent = shopPiecesOpen ? '\u25be' : '\u25b8';
+}
+
+function openShopDetail(state) {
+  if (!ui.shop) return;
+  shopDetailState = state;
+  const data = shopDetailData();
+  if (!data) { shopDetailState = null; return; }
+  shopPiecesOpen = true;
+  ui.shop.classList.add('is-detail');
+  ui.shopDetail?.classList.remove('hidden');
+  const left = ui.shopDetail?.querySelector('.sd-left');
+  if (left) left.scrollTop = 0;
+  if (ui.shopDetail) ui.shopDetail.scrollTop = 0;
+  renderShopDetail();
+  shopPreview.setLook(Object.fromEntries(data.parts));
+  shopPreview.show();
+}
+
+function closeShopDetail() {
+  shopDetailState = null;
+  ui.shop?.classList.remove('is-detail');
+  ui.shopDetail?.classList.add('hidden');
+  shopPreview.hide();
+}
+
+function buyFromShopDetail() {
+  const data = shopDetailData();
+  if (!data) return;
+  if (data.kind === 'set') {
+    if (!buySet(data.set)) return;
+  } else if (data.owned) {
+    equipColour(data.item.key, data.item.i);
+    showToast(`EQUIPPED \u00b7 ${data.item.name}`);
+  } else if (!buyColour(data.item.key, data.item.i)) return;
+  renderShopDetail();
+}
+
 function openShop() {
   if (!ui.shop) return;
   closeInfo();
   closeParks();
   ui.optionsPanel?.classList.add('hidden');
   setCustomizer(false);
+  closeShopDetail();
   ui.shop.classList.remove('hidden');
   renderShop();
   const body = ui.shop.querySelector('.shop-body');
@@ -1934,6 +2057,7 @@ function openShop() {
 }
 
 function closeShop() {
+  closeShopDetail();
   ui.shop?.classList.add('hidden');
 }
 
@@ -2055,11 +2179,11 @@ function setCustomizer(open) {
   showLockerMain();
 }
 
-const preview = (() => {
-  const canvas = ui.preview;
-  if (!canvas) return { refresh() {}, show() {}, hide() {} };
+function createShowcase(canvas) {
+  if (!canvas) return { refresh() {}, show() {}, hide() {}, spin() {}, setLook() {} };
   let renderer = null, scene = null, camera = null, ch = null;
   let raf = 0, last = 0, running = false, clock = 0;
+  let overrideLook = null;
   // The showcase never spins by itself: the visitor drags to turn it and the
   // angle stays where the mitten let go. A little inertia, no spring-back.
   let yaw = Math.PI, yawVel = 0, dragging = false, dragX = 0;
@@ -2145,7 +2269,8 @@ const preview = (() => {
   function build() {
     if (!scene) return;
     if (ch) scene.remove(ch.root);
-    ch = createCharacter(characterColor(settings.name || 'du'), settings.look);
+    const look = overrideLook || settings.look;
+    ch = createCharacter(characterColor(settings.name || 'du'), look);
     ch.root.position.set(0, 0, 0);
     ch.setHeldBall?.(true);
     scene.add(ch.root);
@@ -2226,6 +2351,10 @@ const preview = (() => {
 
   return {
     refresh() { ensure(); build(); },
+    setLook(look) {
+      overrideLook = look ? { ...settings.look, ...look } : null;
+      if (renderer) build();
+    },
     spin(step) {
       ensure();
       yaw += step * 0.52;
@@ -2245,7 +2374,10 @@ const preview = (() => {
       raf = 0;
     }
   };
-})();
+}
+
+const preview = createShowcase(ui.preview);
+const shopPreview = createShowcase(ui.shopPreview);
 
 ui.customizeBtn?.addEventListener('click', () => setCustomizer(true));
 ui.customizeClose?.addEventListener('click', () => setCustomizer(false));
@@ -2255,21 +2387,27 @@ ui.shopSets?.addEventListener('click', (e) => {
   const btn = e.target instanceof Element ? e.target.closest('[data-set]') : null;
   if (!(btn instanceof HTMLElement)) return;
   const set = SHOP_SETS.find((s) => s.id === btn.dataset.set);
-  if (set) buySet(set);
+  if (set) openShopDetail({ kind: 'set', setId: set.id });
 });
 ui.shopItems?.addEventListener('click', (e) => {
   const btn = e.target instanceof Element ? e.target.closest('[data-item]') : null;
   if (!(btn instanceof HTMLElement) || !btn.dataset.item) return;
   const [key, i] = btn.dataset.item.split(':');
-  const index = Number(i);
-  if (isUnlocked(slotOf(key), index)) {
-    equipColour(key, index);
-    showToast('EQUIPPED · ' + (SHOP_INDEX.get(btn.dataset.item)?.name || ''));
-    renderShop();
-  } else {
-    buyColour(key, index);
-  }
+  openShopDetail({ kind: 'item', key, i: Number(i) });
 });
+ui.sdBack?.addEventListener('click', closeShopDetail);
+ui.sdBuyBtn?.addEventListener('click', buyFromShopDetail);
+ui.sdPiecesToggle?.addEventListener('click', () => {
+  shopPiecesOpen = !shopPiecesOpen;
+  renderShopDetail();
+});
+ui.sdPieces?.addEventListener('click', (e) => {
+  const row = e.target instanceof Element ? e.target.closest('[data-sd-key]') : null;
+  if (!(row instanceof HTMLElement)) return;
+  openShopDetail({ kind: 'item', key: row.dataset.sdKey, i: Number(row.dataset.sdI) });
+});
+ui.sdSpinL?.addEventListener('click', () => shopPreview.spin(-1));
+ui.sdSpinR?.addEventListener('click', () => shopPreview.spin(1));
 ui.lockerGrid?.addEventListener('click', (e) => {
   const card = e.target instanceof Element ? e.target.closest('[data-slot]') : null;
   if (card instanceof HTMLElement && card.dataset.slot) openLockerSlot(card.dataset.slot);
@@ -2293,7 +2431,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (ui.shop && !ui.shop.classList.contains('hidden')) {
     e.stopPropagation();
-    closeShop();
+    if (shopDetailState) closeShopDetail();
+    else closeShop();
     return;
   }
   if (ui.accountPanel && !ui.accountPanel.classList.contains('hidden')) {
