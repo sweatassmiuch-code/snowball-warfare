@@ -11,6 +11,7 @@ import { createEffects } from './fx.js';
 import { createAudio } from './audio.js';
 import { createRadio } from './radio.js';
 import { createCharacter, makeNameTag, createViewModel, characterColor, createLockerItem, LOOK_PALETTES } from './character.js';
+import { createReplay } from './replay.js';
 import { hostGame, joinGame, makeCode } from './net.js';
 import { createPresence } from './presence.js';
 
@@ -2354,6 +2355,28 @@ function saveAccounts() {
 function currentUser() {
   return accounts.session ? accounts.users[accounts.session] || null : null;
 }
+
+// ---------------------------------------------------------------------------
+// Creator tools. The instant replay is unlocked for exactly one account.
+// Accounts live in this browser, so this is a convenience gate for the owner
+// of the build, not real access control: it keeps the feature out of everyone
+// else's game, but a determined visitor can always patch the client.
+// The owner is identified by a SHA-256 of the lowercase email, so the address
+// itself never sits in the shipped source.
+// ---------------------------------------------------------------------------
+const REPLAY_OWNER_SHA = '9f95625ca078baa70dac077dc06cfcec3e76d609e70a2116940920f7ed289d6c';
+let replayOwner = false;
+async function refreshReplayOwner() {
+  const mail = String(currentUser()?.email || '').trim().toLowerCase();
+  replayOwner = false;
+  if (!mail || !crypto?.subtle) return replayOwner;
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mail));
+    const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    replayOwner = hex === REPLAY_OWNER_SHA;
+  } catch { replayOwner = false; }
+  return replayOwner;
+}
 function bytesToB64(bytes) {
   let out = '';
   for (const b of bytes) out += String.fromCharCode(b);
@@ -2436,6 +2459,7 @@ function renderAccount() {
   }
   if (ui.accountTitle) ui.accountTitle.textContent = user ? 'YOUR ACCOUNT' : (authMode === 'up' ? 'CREATE ACCOUNT' : 'SIGN IN');
   if (ui.friendsOwner) ui.friendsOwner.textContent = user ? 'SQUAD \u00b7 ' + user.username.toUpperCase() : 'SQUAD \u00b7 NO ACCOUNT';
+  refreshReplayOwner();
 }
 
 function openAccount(mode) {
@@ -4683,6 +4707,7 @@ function updateRemotes(dt) {
     const pitch = a.pitch + (b.pitch - a.pitch) * k;
 
     const animId = b.anim | 0;
+    r.lastAnim = animId;
     r.ch.root.position.set(x, y, z);
     r.ch.update(dt, {
       yaw,
@@ -4952,6 +4977,17 @@ window.addEventListener('resize', onResize);
 onResize();
 
 // ---------------------------------------------------------------------------
+// Instant replay: records the last ~20 s and plays it back from other angles
+// ---------------------------------------------------------------------------
+const replay = createReplay({
+  scene, camera, G, effects, viewmodel, teamColorIdx, teamLook,
+  getSelfLook: () => settings.look,
+  getSelfTeam: () => G.selfTeam || '',
+  canUse: () => replayOwner
+});
+refreshReplayOwner();
+
+// ---------------------------------------------------------------------------
 // Main loop
 // ---------------------------------------------------------------------------
 let elapsed = 0;
@@ -4971,6 +5007,23 @@ function loop(fixedDt) {
   G.focus = 0;
   const worldDt = dt;
 
+  // Replay replaces the whole frame: the match is frozen and the ghosts follow
+  // the recorded snapshots, the camera follows the selected view.
+  if (replay.active) {
+    replay.update(worldDt);
+    viewmodel.setVisible(false);
+    world.update(worldDt, camera, camera.position);
+    effects.update(worldDt, camera);
+    // The storm wall belongs to the live match: hide it while replaying so the
+    // frost overlay never covers the recorded action.
+    const liveZone = G.zone;
+    G.zone = null;
+    updateWhiteout(worldDt);
+    G.zone = liveZone;
+    post.render(scene, camera, elapsed);
+    return;
+  }
+
   if (G.session) {
     G.session.tick(worldDt);
     updateLocalPlayer(worldDt, dt);
@@ -4983,6 +5036,8 @@ function loop(fixedDt) {
     menuCamera(dt);
     world.update(dt, camera, camera.position);
   }
+
+  if (G.session && G.phase === 'live') replay.record(worldDt);
 
   effects.update(worldDt, camera);
   audio.setMuted?.(audio.isMuted());
@@ -5132,6 +5187,7 @@ if (DEBUG) {
     startHost: () => openParks(),
     startRide: () => startRide(),
     step: (dt = 1 / 60) => loop(dt),
+    get replay() { return replay.allowed ? replay : null; },
     get renderScale() { return renderScale; },
     get fps() { return fpsFrames / Math.max(0.001, fpsAccum); },
     get presenceMode() { return presence?.mode || 'none'; },
