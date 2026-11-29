@@ -490,6 +490,44 @@
         <div id="shopItems" class="shop-items"></div>
       </section>
     </div>
+    <section id="shopDetail" class="shop-detail hidden" aria-labelledby="sdTitle" aria-live="polite">
+      <div class="sd-left">
+        <button type="button" class="sd-back" id="sdBack">&#8249; SHOP</button>
+        <div class="sd-banner">
+          <span id="sdKicker">THE SET &middot; 2 ITEMS</span>
+          <b id="sdTitle">NIGHT SURVEY</b>
+        </div>
+        <div class="sd-buy">
+          <div class="sd-buy-art" id="sdBuyArt"></div>
+          <div class="sd-buy-copy">
+            <span id="sdBuyKicker">2 ITEMS &middot; JACKET AND PANTS</span>
+            <b id="sdBuyName">THE SET</b>
+            <div class="sd-price-row">
+              <s id="sdOldPrice">1,800</s>
+              <strong id="sdPrice">1,400</strong>
+              <em id="sdDiscount">15% OFF</em>
+            </div>
+          </div>
+          <button type="button" class="sd-buy-btn" id="sdBuyBtn">BUY SET</button>
+        </div>
+        <button type="button" class="sd-pieces-toggle" id="sdPiecesToggle" aria-expanded="true">
+          <span id="sdPiecesLabel">EVERY PIECE, SOLD ALONE &middot; 2</span>
+          <i aria-hidden="true">&#9662;</i>
+        </button>
+        <div class="sd-pieces" id="sdPieces"></div>
+        <div class="sd-earn">EARN SNOWZ IN MATCHES</div>
+        <div class="sd-balance"><span>YOUR BALANCE</span><b><i aria-hidden="true">&#10052;</i><span id="sdBalance">0</span> SNOWZ</b></div>
+      </div>
+      <div class="sd-stage">
+        <div class="sd-glow" aria-hidden="true"></div>
+        <canvas id="shopPreview" aria-label="Rider preview"></canvas>
+        <div class="sd-controls">
+          <button type="button" id="sdSpinL" aria-label="Rotate rider left">&#8592;</button>
+          <span>DRAG TO ROTATE</span>
+          <button type="button" id="sdSpinR" aria-label="Rotate rider right">&#8594;</button>
+        </div>
+      </div>
+    </section>
   </section>
 
   <section id="modes" class="modes hidden" role="dialog" aria-modal="true" aria-labelledby="modesTitle">

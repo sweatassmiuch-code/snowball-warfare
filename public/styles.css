@@ -3424,6 +3424,212 @@ body.is-touch .radio-skip { font-size: 15px; }
 /* the shop is a full window of its own: the radio has no place in it */
 body:has(#shop:not(.hidden)) #radio { display: none; }
 
+/* -------------------------------------------------------------------------
+   Shop detail — click a set or a piece and inspect it before spending snowz.
+   Left: the offer. Right: the actual rider, turning on the same webgl stage
+   as the locker, so every purchase previews the thing you are about to wear.
+   ------------------------------------------------------------------------- */
+.shop.is-detail .shop-body { display: none; }
+.shop-detail {
+  position: relative; z-index: 2; flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: minmax(350px, 42%) minmax(0, 58%);
+  gap: clamp(20px, 3vw, 48px);
+  padding: clamp(12px, 2.4vh, 26px) clamp(18px, 3.4vw, 52px) clamp(14px, 3vh, 32px);
+  overflow: hidden;
+}
+.sd-left {
+  min-height: 0; max-width: 570px; width: 100%;
+  display: flex; flex-direction: column; align-items: stretch;
+  overflow-y: auto; overscroll-behavior: contain; padding-right: 8px;
+  scrollbar-width: thin; scrollbar-color: rgba(150, 120, 220, 0.45) transparent;
+}
+.sd-left > * { flex-shrink: 0; }
+.sd-back {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 28px; padding: 0 2px; margin-bottom: clamp(8px, 1.4vh, 14px);
+  border: 0; background: transparent; color: #f4f1ff;
+  font-family: var(--cond); font-size: 17px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+}
+.sd-back:hover { color: #c9a8ff; }
+.sd-banner {
+  position: relative; overflow: hidden;
+  padding: clamp(18px, 3.2vh, 28px) clamp(18px, 2.4vw, 28px) clamp(20px, 3.4vh, 30px);
+  border: 1px solid rgba(185, 160, 255, 0.45);
+  border-radius: 15px;
+  background:
+    radial-gradient(120% 160% at 12% -20%, rgba(255, 255, 255, 0.22), transparent 55%),
+    linear-gradient(120deg, #4a218e 0%, #6d35d2 48%, #3a1d70 100%);
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.sd-banner::after {
+  content: ""; position: absolute; right: -20px; bottom: -52px;
+  width: 190px; height: 140px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  transform: rotate(-18deg); pointer-events: none;
+}
+.sd-banner > span {
+  position: relative; z-index: 1; display: block;
+  margin-bottom: 7px;
+  font-size: clamp(8px, 1.2vh, 10px); font-weight: 800;
+  letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255, 255, 255, 0.68);
+}
+.sd-banner > b {
+  position: relative; z-index: 1; display: block;
+  font-family: "Permanent Marker", var(--menu-display);
+  font-weight: 400; font-size: clamp(31px, 5.4vh, 55px); line-height: 0.94;
+  letter-spacing: 0.01em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  overflow-wrap: anywhere;
+}
+
+.sd-buy {
+  position: relative;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  gap: 9px 14px;
+  margin-top: clamp(10px, 1.8vh, 16px);
+  padding: clamp(12px, 1.8vh, 16px);
+  border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 14px;
+  background: linear-gradient(160deg, #faf8f2, #eae6dc);
+  color: #18151f; box-shadow: 0 16px 34px rgba(0, 0, 0, 0.34);
+}
+.sd-buy-art {
+  display: flex; align-items: center; justify-content: center;
+  width: clamp(66px, 8vw, 88px); min-height: 58px;
+  border-radius: 9px; background: rgba(20, 16, 30, 0.07); overflow: hidden;
+}
+.sd-buy-art img { width: 50%; height: 60px; object-fit: contain; mix-blend-mode: multiply; }
+.sd-buy-art img:only-child { width: 84%; height: 66px; }
+.sd-buy-copy { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.sd-buy-copy > span {
+  font-size: 8px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(24, 21, 31, 0.52);
+}
+.sd-buy-copy > b {
+  font-family: "Permanent Marker", var(--menu-display);
+  font-weight: 400; font-size: clamp(22px, 3.3vh, 31px); line-height: 0.94;
+  letter-spacing: 0.01em; text-transform: uppercase;
+}
+.sd-price-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; margin-top: 2px; }
+.sd-price-row s { font-family: var(--cond); font-size: 15px; color: rgba(24, 21, 31, 0.42); }
+.sd-price-row strong { font-family: var(--cond); font-size: clamp(20px, 2.8vh, 26px); font-weight: 800; letter-spacing: 0.02em; }
+.sd-price-row strong:not(.is-owned)::before { content: "\2744"; margin-right: 5px; font-size: 0.78em; color: #5b3aa8; }
+.sd-price-row em {
+  padding: 3px 6px; border-radius: 5px;
+  background: rgba(57, 39, 108, 0.09);
+  font-style: normal; font-size: 8px; font-weight: 800; letter-spacing: 0.12em;
+  text-transform: uppercase; color: #56358f;
+}
+.sd-buy-btn {
+  grid-column: 1 / -1; width: 100%; min-height: 42px; margin-top: 3px;
+  padding: 0 16px; border: 1px solid #18151f; border-radius: 999px;
+  background: #18151f; color: #fff;
+  font-family: var(--cond); font-size: 16px; font-weight: 800;
+  letter-spacing: 0.13em; text-transform: uppercase; cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.sd-buy-btn:hover:not(:disabled) { background: #3a2364; transform: translateY(-1px); }
+.sd-buy-btn:disabled { cursor: default; opacity: 0.55; }
+.sd-buy-btn.is-equipped { color: #2b6b45; border-color: rgba(43, 107, 69, 0.35); background: rgba(69, 171, 112, 0.13); opacity: 1; }
+
+.sd-pieces-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; margin-top: clamp(12px, 2vh, 20px); padding: 11px 1px 9px;
+  border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent; color: #f2eefb;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;
+  cursor: pointer; text-align: left;
+}
+.sd-pieces-toggle i { font-style: normal; color: #b79bff; font-size: 14px; }
+.sd-pieces { display: grid; gap: 7px; margin-top: 9px; }
+.sd-piece {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px;
+  padding: 7px 9px 7px 7px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 10px;
+  background: rgba(25, 21, 37, 0.72); color: #fff; text-align: left; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.sd-piece:hover { border-color: rgba(183, 155, 255, 0.6); background: rgba(53, 38, 84, 0.72); }
+.sd-piece-art { display: grid; place-items: center; width: 48px; height: 42px; border-radius: 7px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.sd-piece-art img { width: 92%; height: 92%; object-fit: contain; }
+.sd-piece-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sd-piece-copy small { font-size: 7px; font-weight: 800; letter-spacing: 0.16em; color: rgba(214, 206, 240, 0.56); }
+.sd-piece-copy b { font-family: var(--cond); font-size: 16px; font-weight: 700; letter-spacing: 0.04em; }
+.sd-piece-state { font-family: var(--cond); font-size: 14px; font-weight: 700; letter-spacing: 0.04em; color: #b8d4ff; white-space: nowrap; }
+.sd-piece-state.is-owned { color: #89e4b0; font-size: 10px; letter-spacing: 0.1em; }
+.sd-earn {
+  margin-top: auto; padding-top: clamp(14px, 3vh, 28px);
+  text-align: center; font-size: 9px; font-weight: 800;
+  letter-spacing: 0.22em; text-transform: uppercase; color: rgba(219, 228, 245, 0.62);
+}
+.sd-balance {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 9px; padding: 11px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 10px;
+  background: rgba(9, 12, 21, 0.68);
+  font-size: 8px; font-weight: 800; letter-spacing: 0.16em; color: rgba(214, 206, 240, 0.62);
+}
+.sd-balance b { display: inline-flex; align-items: center; gap: 6px; font-family: var(--cond); font-size: 16px; font-weight: 700; letter-spacing: 0.06em; color: #fff; }
+.sd-balance b i { font-style: normal; color: #a9c8ff; font-size: 14px; }
+
+.sd-stage {
+  position: relative; min-width: 0; min-height: 0;
+  border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 18px;
+  background:
+    radial-gradient(58% 52% at 52% 46%, rgba(114, 81, 178, 0.24), transparent 72%),
+    radial-gradient(80% 80% at 50% 100%, rgba(142, 180, 230, 0.1), transparent 70%),
+    rgba(9, 10, 17, 0.42);
+  overflow: hidden;
+}
+.sd-glow {
+  position: absolute; left: 50%; top: 48%; z-index: 0;
+  width: min(54vh, 540px); aspect-ratio: 1; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(188, 163, 255, 0.18), rgba(145, 191, 232, 0.06) 44%, transparent 68%);
+  pointer-events: none;
+}
+#shopPreview {
+  position: absolute; inset: 0 0 36px; z-index: 1;
+  width: 100%; height: calc(100% - 36px); display: block;
+  cursor: grab; touch-action: none;
+}
+#shopPreview.is-grabbing { cursor: grabbing; }
+.sd-controls {
+  position: absolute; left: 50%; bottom: clamp(12px, 2.2vh, 20px); z-index: 2;
+  display: flex; align-items: center; gap: clamp(12px, 1.6vw, 20px);
+  transform: translateX(-50%); white-space: nowrap;
+}
+.sd-controls span { font-size: 8px; font-weight: 800; letter-spacing: 0.22em; color: rgba(226, 236, 255, 0.64); }
+.sd-controls button {
+  display: grid; place-items: center; width: 33px; height: 33px; padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 50%;
+  background: rgba(10, 14, 25, 0.52); color: #eaf3fa;
+  font-size: 16px; line-height: 1; cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.sd-controls button:hover { border-color: #c9a8ff; color: #fff; background: rgba(64, 40, 110, 0.62); }
+
+@media (max-width: 900px), (max-height: 560px) {
+  .shop-detail { grid-template-columns: minmax(310px, 46%) minmax(0, 54%); gap: 16px; padding: 10px 14px 12px; }
+  .sd-left { padding-right: 4px; }
+  .sd-banner { padding: 14px 16px 16px; }
+  .sd-banner > b { font-size: clamp(25px, 5.6vh, 38px); }
+  .sd-buy { gap: 7px 10px; padding: 10px; }
+  .sd-buy-art { width: 58px; min-height: 48px; }
+  .sd-buy-art img { height: 48px; }
+  .sd-buy-art img:only-child { height: 54px; }
+  .sd-buy-copy > b { font-size: clamp(18px, 3.7vh, 24px); }
+  .sd-buy-btn { min-height: 36px; font-size: 14px; }
+  .sd-earn { padding-top: 10px; }
+  .sd-controls { bottom: 10px; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .shop-detail { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .sd-left { overflow: visible; max-width: none; }
+  .sd-stage { order: -1; min-height: 42vh; }
+  .sd-earn { margin-top: 12px; }
+}
+
 /* =========================================================================
    NAV v2 — social rail on the left, icon tabs on the right
    ========================================================================= */
