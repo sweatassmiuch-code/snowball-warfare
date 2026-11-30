@@ -2618,6 +2618,7 @@ function closeInfo() { ui.infoPanel?.classList.add('hidden'); }
 const VISITOR_KEY = 'sbw.visitor';
 const VISIT_KEY = 'sbw.statsSeen';
 const NOCOUNT_KEY = 'sbw.noCount';
+const PLAYER_KEY = 'sbw.knownPlayer';
 let visitorId = '';
 try { visitorId = localStorage.getItem(VISITOR_KEY) || ''; } catch {}
 if (!/^[a-z0-9]{10,40}$/.test(visitorId)) {
@@ -3128,6 +3129,15 @@ try {
     track('visit');
   }
 } catch { track('visit'); }
+
+// One player per browser, forever: the save lives on this device, so a device
+// is one player.
+try {
+  if (localStorage.getItem(PLAYER_KEY) !== '1') {
+    track('player');
+    localStorage.setItem(PLAYER_KEY, '1');
+  }
+} catch {}
 renderFriends();
 if (ui.playerLabel) ui.playerLabel.textContent = playerName();
 paintLook();

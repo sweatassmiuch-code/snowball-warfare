@@ -103,6 +103,11 @@ Alternativ nimmt der Zähler auch Upstash Redis über dessen REST-API
 (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`); Blob hat Vorrang vor
 Datei, Redis vor Blob.
 
+Die vierte Karte der Seite (**Spieler insgesamt**) zählt jedes Gerät bzw. jeden
+Browser genau einmal, egal an wie vielen Tagen er wiederkommt — der Spielstand
+liegt ja auf dem Gerät. Dafür schickt ein Browser beim ersten Aufruf ein
+`player`-Ereignis, danach nie wieder (`sbw.knownPlayer`).
+
 Deine eigenen Besuche zählen nicht mit, auf zwei Wegen:
 
 - `STATS_SKIP_IPS` (optional) — kommagetrennte Adressen, deren Besuche

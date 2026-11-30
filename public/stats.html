@@ -33,7 +33,7 @@
     border: 1px solid var(--line); padding: 5px 9px 4px;
   }
   .stamp { margin: 12px 0 26px; color: var(--muted); font-size: 12px; letter-spacing: 1.6px; }
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
   .card {
     background: var(--panel); border: 1px solid var(--line); padding: 18px 18px 16px;
     display: flex; flex-direction: column; gap: 4px; min-height: 132px;
@@ -98,6 +98,7 @@
     <article class="card"><span class="k">RUNDEN HEUTE</span><b id="rounds">–</b><small>Runden gestartet</small></article>
     <article class="card"><span class="k">BESUCHER HEUTE</span><b id="visitors">–</b><small>verschiedene Browser</small></article>
     <article class="card"><span class="k">KONTEN HEUTE</span><b id="accounts">–</b><small>neu erstellt</small></article>
+    <article class="card"><span class="k">SPIELER INSGESAMT</span><b id="players">–</b><small>je Gerät/Browser einmal</small></article>
   </section>
 
   <section class="week">
@@ -167,6 +168,7 @@
     $('rounds').textContent = nf(today.rounds);
     $('visitors').textContent = nf(today.visitors);
     $('accounts').textContent = nf(today.accounts);
+    $('players').textContent = data.allTime && data.allTime.players !== null ? nf(data.allTime.players) : '–';
     $('stamp').textContent = `HEUTE · ${dayLabel(data.today)}${String(data.today).slice(0, 4)} · ZÜRICH`;
 
     const body = $('days');
