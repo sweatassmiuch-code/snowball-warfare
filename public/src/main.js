@@ -2610,6 +2610,38 @@ function setMenuTab(name) {
 function closeInfo() { ui.infoPanel?.classList.add('hidden'); }
 
 // ---------------------------------------------------------------------------
+// Counters for the owner-only stats page (/stats.html). Three anonymous
+// numbers and nothing about the player: one random id per browser, no name,
+// no address. The beacon goes to this same site, so the page only counts
+// traffic that actually reached the game.
+// ---------------------------------------------------------------------------
+const VISITOR_KEY = 'sbw.visitor';
+const VISIT_KEY = 'sbw.statsSeen';
+let visitorId = '';
+try { visitorId = localStorage.getItem(VISITOR_KEY) || ''; } catch {}
+if (!/^[a-z0-9]{10,40}$/.test(visitorId)) {
+  try {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    visitorId = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    visitorId = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  }
+  try { localStorage.setItem(VISITOR_KEY, visitorId); } catch {}
+}
+function track(event) {
+  try {
+    const body = JSON.stringify({ e: event, id: visitorId });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/track', new Blob([body], { type: 'text/plain' }));
+    } else {
+      fetch('/api/track', { method: 'POST', body, keepalive: true, headers: { 'content-type': 'text/plain' } })
+        .catch(() => {});
+    }
+  } catch {}
+}
+
+// ---------------------------------------------------------------------------
 // Accounts: username, email and a salted PBKDF2 password hash. There is no
 // server in this game, so an account lives in this browser -- but it is what
 // unlocks the friends tab, carries the friend list and gives the player a face.
@@ -2770,6 +2802,7 @@ async function createAccount(rawName, rawEmail, rawPass) {
   saveAccounts();
   if (carried.length) { settings.friends = []; saveSettings(); }
   signedIn();
+  track('account');
   return { user: accounts.users[key] };
 }
 
@@ -3083,6 +3116,14 @@ if (bootUser) {
   saveSettings();
 }
 renderAccount();
+
+// One visit per browser session: reloads are not new people.
+try {
+  if (sessionStorage.getItem(VISIT_KEY) !== '1') {
+    sessionStorage.setItem(VISIT_KEY, '1');
+    track('visit');
+  }
+} catch { track('visit'); }
 renderFriends();
 if (ui.playerLabel) ui.playerLabel.textContent = playerName();
 paintLook();
@@ -3827,6 +3868,8 @@ function handleEvent(msg) {
 
   if (msg.t === 'roundLive') {
     G.phase = 'live';
+    // Only the host runs the round, so only it counts it.
+    if (MM.role !== 'guest') track('round');
     replay.clear();
     G.round = Math.max(1, Number(msg.round) || G.round);
     hideRoundIntro();

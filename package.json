@@ -9,6 +9,7 @@
     "dev": "node serve.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "peerjs": "^1.5.4",
     "three": "^0.187.0"
   }

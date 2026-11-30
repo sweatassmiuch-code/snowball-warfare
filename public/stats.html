@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#102b35" />
+<title>Snowdown · Stats</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%84%3C/text%3E%3C/svg%3E" />
+<style>
+  @font-face { font-family: "Anton"; src: url("./vendor/fonts/anton-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "DM Sans"; src: url("./vendor/fonts/dm-sans-var.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root {
+    --bg: #102b35; --panel: #0e2831; --ink: #f3f5ef; --muted: #b0c4c8;
+    --line: rgba(213, 232, 229, 0.15); --orange: #ff7a43; --danger: #ff6f56;
+    --display: "Anton", "Barlow Condensed", Impact, sans-serif;
+    --body: "DM Sans", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 40px 20px 64px;
+    background: radial-gradient(120% 85% at 50% -10%, #174450 0%, var(--bg) 52%, #081b22 100%);
+    color: var(--ink); font-family: var(--body); font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  [hidden] { display: none !important; }
+  .wrap { width: min(880px, 100%); margin: 0 auto; }
+  .top { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .brand { font-family: var(--display); font-size: 34px; letter-spacing: 0.5px; line-height: 1; }
+  .brand span { color: var(--orange); }
+  .tag {
+    font-family: var(--display); font-size: 12px; letter-spacing: 2.4px; color: var(--muted);
+    border: 1px solid var(--line); padding: 5px 9px 4px;
+  }
+  .stamp { margin: 12px 0 26px; color: var(--muted); font-size: 12px; letter-spacing: 1.6px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); padding: 18px 18px 16px;
+    display: flex; flex-direction: column; gap: 4px; min-height: 132px;
+  }
+  .card .k { font-family: var(--display); font-size: 11px; letter-spacing: 1.8px; color: var(--orange); }
+  .card b { font-family: var(--display); font-size: 52px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .card small { color: var(--muted); font-size: 12px; margin-top: auto; }
+  .week { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); }
+  .week-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .week-head h2 { margin: 0; font-family: var(--display); font-size: 13px; letter-spacing: 2px; font-weight: 400; }
+  .week-head button {
+    margin-left: auto; font-family: var(--display); font-size: 11px; letter-spacing: 1.6px;
+    color: var(--ink); background: transparent; border: 1px solid var(--line); padding: 7px 12px 6px; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .week-head button:hover { border-color: var(--orange); color: var(--orange); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px 18px; text-align: right; font-weight: 400; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-family: var(--display); font-size: 10px; letter-spacing: 1.6px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  tbody tr + tr td { border-top: 1px solid rgba(213, 232, 229, 0.06); }
+  tbody tr.today td { color: var(--orange); }
+  td { color: var(--ink); }
+  .note { margin: 16px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  .note.bad { color: var(--danger); }
+  .note code { color: var(--ink); background: rgba(255, 255, 255, 0.06); padding: 1px 5px; }
+  .gate { min-height: 70vh; display: flex; align-items: center; justify-content: center; }
+  .gate-card {
+    width: min(360px, 100%); background: var(--panel); border: 1px solid var(--line);
+    padding: 26px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .gate-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .gate-card input {
+    font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line); padding: 11px 12px; letter-spacing: 1px;
+  }
+  .gate-card input:focus { outline: 2px solid var(--orange); outline-offset: 1px; border-color: transparent; }
+  .gate-card button {
+    font-family: var(--display); font-size: 13px; letter-spacing: 1.8px; cursor: pointer;
+    background: var(--orange); color: #1a0d07; border: 0; padding: 12px 14px 10px;
+  }
+  .err { color: var(--danger) !important; min-height: 1em; }
+  @media (max-width: 620px) {
+    body { padding: 26px 14px 48px; }
+    .cards { grid-template-columns: 1fr; }
+    .card { min-height: 0; flex-direction: row; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .card b { font-size: 40px; margin-left: auto; }
+    .card small { flex-basis: 100%; }
+    th, td { padding: 9px 12px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap" id="app" hidden>
+  <header class="top">
+    <div class="brand">SNOW<span>DOWN</span></div>
+    <div class="tag">PRIVATE STATS</div>
+  </header>
+  <p class="stamp" id="stamp">&nbsp;</p>
+
+  <section class="cards">
+    <article class="card"><span class="k">RUNDEN HEUTE</span><b id="rounds">–</b><small>Runden gestartet</small></article>
+    <article class="card"><span class="k">BESUCHER HEUTE</span><b id="visitors">–</b><small>verschiedene Browser</small></article>
+    <article class="card"><span class="k">KONTEN HEUTE</span><b id="accounts">–</b><small>neu erstellt</small></article>
+  </section>
+
+  <section class="week">
+    <div class="week-head">
+      <h2>LETZTE 7 TAGE</h2>
+      <button id="refresh" type="button">AKTUALISIEREN</button>
+    </div>
+    <table>
+      <thead><tr><th>TAG</th><th>RUNDEN</th><th>BESUCHER</th><th>KONTEN</th></tr></thead>
+      <tbody id="days"></tbody>
+    </table>
+  </section>
+
+  <p class="note" id="note"></p>
+</main>
+
+<section class="gate" id="gate" hidden>
+  <form class="gate-card" id="keyForm">
+    <div class="brand">SNOW<span>DOWN</span></div>
+    <p>Diese Seite gehört nur dir. Gib den Schlüssel ein, den du in Vercel als <code>STATS_KEY</code> hinterlegt hast.</p>
+    <input id="key" type="password" autocomplete="current-password" placeholder="SCHLÜSSEL" spellcheck="false" />
+    <button type="submit">ÖFFNEN</button>
+    <p class="err" id="gateErr" role="alert"></p>
+  </form>
+</section>
+
+<script>
+(() => {
+  const KEY_STORE = 'sbw.statsKey';
+  const REFRESH_MS = 60000;
+  const $ = (id) => document.getElementById(id);
+  const nf = (n) => Number(n || 0).toLocaleString('de-CH');
+  const dayLabel = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+
+  let key = '';
+  const params = new URLSearchParams(location.search);
+  if (params.get('key')) {
+    key = params.get('key');
+    try { localStorage.setItem(KEY_STORE, key); } catch {}
+    history.replaceState(null, '', location.pathname);
+  } else {
+    try { key = localStorage.getItem(KEY_STORE) || ''; } catch {}
+  }
+
+  function showApp() {
+    $('gate').hidden = true;
+    $('app').hidden = false;
+  }
+  function showGate(message = '') {
+    $('app').hidden = true;
+    $('gate').hidden = false;
+    $('gateErr').textContent = message;
+    if (message) $('key').focus({ preventScroll: true });
+  }
+  function note(text, bad = false) {
+    $('note').textContent = text;
+    $('note').classList.toggle('bad', bad);
+  }
+  function clock() {
+    return new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function paint(data) {
+    showApp();
+    const days = Array.isArray(data.days) ? data.days : [];
+    const today = days[days.length - 1] || { day: data.today, rounds: 0, visitors: 0, accounts: 0 };
+    $('rounds').textContent = nf(today.rounds);
+    $('visitors').textContent = nf(today.visitors);
+    $('accounts').textContent = nf(today.accounts);
+    $('stamp').textContent = `HEUTE · ${dayLabel(data.today)}${String(data.today).slice(0, 4)} · ZÜRICH`;
+
+    const body = $('days');
+    body.textContent = '';
+    for (const row of days) {
+      const tr = document.createElement('tr');
+      if (row.day === data.today) tr.className = 'today';
+      for (const value of [dayLabel(row.day) + (row.day === data.today ? ' · heute' : ''), nf(row.rounds), nf(row.visitors), nf(row.accounts)]) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    }
+
+    if (data.configured) {
+      const store = data.store === 'redis' ? 'Upstash' : 'lokale Datei';
+      note(`Stand ${clock()} · Speicher: ${store}`);
+    } else {
+      note('Noch kein Speicher verbunden: STATS_KEY ist gesetzt, aber UPSTASH_REDIS_REST_URL und UPSTASH_REDIS_REST_TOKEN fehlen — die Zahlen bleiben bis dahin bei 0.', true);
+    }
+  }
+
+  async function load() {
+    if (!key) return showGate('');
+    let res;
+    let data = {};
+    try {
+      res = await fetch('/api/stats', { headers: { 'x-stats-key': key }, cache: 'no-store' });
+      data = await res.json().catch(() => ({}));
+    } catch {
+      showApp();
+      note('Keine Verbindung zum Server.', true);
+      return;
+    }
+    if (res.status === 401) return showGate('Dieser Schlüssel passt nicht.');
+    if (!res.ok) {
+      showApp();
+      note(data.error === 'stats_key_missing'
+        ? 'Auf dem Server fehlt STATS_KEY — ohne ihn lässt sich nichts auslesen.'
+        : 'Der Zähler antwortet gerade nicht.', true);
+      return;
+    }
+    paint(data);
+  }
+
+  $('keyForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = $('key').value.trim();
+    if (!value) return;
+    key = value;
+    try { localStorage.setItem(KEY_STORE, key); } catch {}
+    $('key').value = '';
+    load();
+  });
+  $('refresh').addEventListener('click', load);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') load();
+  });
+
+  load();
+  setInterval(() => { if (document.visibilityState === 'visible') load(); }, REFRESH_MS);
+})();
+</script>
+</body>
+</html>

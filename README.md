@@ -83,6 +83,36 @@ beim ersten Registrieren in die neue Freundesliste.
 
 ---
 
+## Stats (nur für dich)
+
+`/stats.html` zeigt drei Zahlen für heute — gestartete Runden, verschiedene
+Besucher und neu erstellte Konten — plus die letzten sieben Tage. Die Seite
+erreicht man nur mit dem Schlüssel aus `STATS_KEY`; er wird einmal abgefragt und
+im Browser gemerkt.
+
+Gezählt wird über zwei kleine Funktionen in `api/` (`track`, `stats`). Ihre
+Zahlen liegen auf Vercel in **Vercel Blob** — ein kleines JSON-Dokument pro Tag.
+Sobald ein Blob-Store mit dem Projekt verbunden ist, setzt Vercel
+`BLOB_READ_WRITE_TOKEN` selbst; einzige Variable, die du setzen musst:
+
+| Variable | Wert |
+|---|---|
+| `STATS_KEY` | dein Passwort für die Seite (frei wählbar) |
+
+Alternativ nimmt der Zähler auch Upstash Redis über dessen REST-API
+(`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`); Blob hat Vorrang vor
+Datei, Redis vor Blob.
+
+Lokal läuft alles ohne Konto: `npm start` schreibt die Zähler nach
+`.stats/local.json` (nicht eingecheckt), Schlüssel ist `dev`.
+
+Gesendet wird ein anonymer Beacon: eine Zufalls-ID pro Browser, kein Name, keine
+Adresse. Besucher zählen pro Tag und Browser einmal, Runden zählt nur der Host
+(sonst würde jede Gast-Verbindung mitzählen). Ohne Upstash-Variablen bleibt die
+Seite bei 0 und sagt das auch.
+
+---
+
 ## Tests
 
 ```bash
