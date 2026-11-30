@@ -14,7 +14,6 @@
 <meta name="theme-color" content="#102b35" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%84%3C/text%3E%3C/svg%3E" />
 <link rel="preload" as="image" href="./assets/map-arena.jpg" />
-<link rel="preload" as="image" href="./assets/Schneesballwurf%20im%20Beanie-Silhouettenstil.png" />
 <link rel="preload" as="image" href="./assets/avatar-rider.jpg" />
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/dm-sans-var.woff2" crossorigin />
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/anton-400.woff2" crossorigin />
@@ -22,21 +21,21 @@
 </head>
 <body>
 <div id="loading" class="loading" role="status" aria-live="polite">
-  <div class="ld-sky" aria-hidden="true"></div>
-  <div class="c7-flurry ld-flurry" aria-hidden="true"><i></i><i></i></div>
-  <div class="ld-grid">
-    <div class="ld-copy">
-      <span class="ld-kicker"><i></i>SEASON 01 &middot; FROST WALTZ<i></i></span>
+  <div class="ld-frame">
+    <header class="ld-top">
+      <span class="ld-mark" aria-hidden="true">&#10052;</span>
+      <span class="ld-top-name">SNOWDOWN</span>
+      <span class="ld-season">SEASON 01</span>
+    </header>
+    <div class="ld-center">
+      <span class="ld-kicker">FROST WALTZ</span>
       <div class="ld-brand">SNOW<span>DOWN</span></div>
       <p class="ld-tagline">ONE HIT &middot; YOU'RE OUT</p>
     </div>
-    <div class="ld-art" aria-hidden="true"><img src="./assets/Schneesballwurf%20im%20Beanie-Silhouettenstil.png" alt="" draggable="false" /></div>
     <div class="ld-foot">
       <div class="ld-row"><span id="loadingText">PREPARING THE MOUNTAIN</span><b id="loadingPct">LOADING</b></div>
       <div class="ld-track"><i id="loadingBar"></i></div>
-      <p class="ld-tip">One clean hit ends the round. Find your line.</p>
     </div>
-    <span class="ld-dot" aria-hidden="true"></span>
   </div>
 </div>
 <canvas id="game"></canvas>
@@ -262,17 +261,17 @@
       <button type="button" class="c7-card c7-card-event" id="eventPlay">
         <span class="c7-card-tag">SEASON 01</span>
         <span class="c7-card-title">SNOWBALL<br />SHOWDOWN</span>
-        <span class="c7-card-foot c7-season-cta"><b>PLAY NOW</b><i aria-hidden="true">&#8599;</i></span>
+        <span class="c7-card-foot c7-season-cta"><b>PICK A MODE</b><i aria-hidden="true">&#8594;</i></span>
       </button>
 
       <div class="c7-mode">
-        <button type="button" class="c7-mode-head" id="modeBtn" aria-haspopup="dialog" aria-controls="modes"><span>GAME MODE</span><i aria-hidden="true">&#8250;</i></button>
+        <button type="button" class="c7-mode-head" id="modeBtn" aria-haspopup="dialog" aria-controls="modes"><span>GAME MODE</span><span class="c7-mode-change">CHANGE <i aria-hidden="true">&#8250;</i></span></button>
         <div class="c7-mode-name" id="modeName">TEAM BATTLE</div>
         <div class="c7-mode-meta"><span><b id="modeFormat">5 VS 5</b> · <b id="soloCount">1</b> HUMAN ONLINE · RED VS BLUE</span></div>
 
         <button type="button" class="c7-deploy" id="hostBtn">
           <span><span id="deployLabel">DEPLOY TEAM</span><small id="deploySub">RED VS BLUE · PICK A MAP</small></span>
-          <i aria-hidden="true">&#8599;</i>
+          <i aria-hidden="true">&#8594;</i>
         </button>
         <div id="menuStatus" class="c7-status">Ready.</div>
       </div>
@@ -579,9 +578,9 @@
           </button>
         </div>
         <div class="modes-join">
-          <div><b>JOINING A FRIEND?</b><span>Type the room code from their invite.</span></div>
-          <input id="joinCode" maxlength="8" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" aria-label="Room code" />
-          <button type="button" id="joinBtn">JOIN ROOM</button>
+          <div class="modes-join-copy"><b>JOINING A FRIEND?</b><span>Enter the room code from their invite.</span></div>
+          <label class="modes-code"><input id="joinCode" maxlength="8" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" aria-label="Room code" /></label>
+          <button type="button" id="joinBtn">JOIN <i aria-hidden="true">&#8594;</i></button>
         </div>
       </div>
       <footer class="modes-foot">
@@ -612,7 +611,7 @@
           <div class="c7-mode-meta"><span><b id="parkModeFormat">5 VS 5</b> · <b id="parkSoloCount">1</b> HUMAN ONLINE · RED VS BLUE</span></div>
           <button type="button" class="c7-deploy" id="parkRide">
             <span><span id="parkDeployLabel">DEPLOY TEAM</span><small id="parkRideMap">CRATE YARD</small></span>
-            <i aria-hidden="true">&#8599;</i>
+            <i aria-hidden="true">&#8594;</i>
           </button>
         </div>
       </section>

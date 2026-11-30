@@ -762,7 +762,9 @@ function syncModeUi() {
   if (ui.teamCaption) ui.teamCaption.textContent = `TEAM KILLS · ${mode.label}`;
   if (ui.briefFormat) ui.briefFormat.textContent = `BEST OF ${ROUNDS_TO_WIN * 2 - 1}`;
   document.querySelectorAll('.mode-tile').forEach((tile) => {
-    tile.classList.toggle('is-on', tile.dataset.mode === mode.id);
+    const on = tile.dataset.mode === mode.id;
+    tile.classList.toggle('is-on', on);
+    tile.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 }
 
@@ -779,14 +781,34 @@ function setGameMode(id) {
 function paintModeArt() {
   const self = settings.look;
   const bot = botLook('mode-card-blue');
-  const red = lockerThumbs.rider('red', self, 'mode-red');
-  const blue = lockerThumbs.rider('blue', bot, 'mode-blue');
-  const html = `${red ? `<img src="${red}" alt="" draggable="false" />` : ''}${blue ? `<img src="${blue}" alt="" draggable="false" />` : ''}`;
-  document.querySelectorAll('.mode-tile-figs').forEach((box) => {
-    if (!box.dataset.painted && html) {
-      box.innerHTML = html;
-      box.dataset.painted = '1';
+  // A full squad for the team formats. Every slot has its own pose; the same
+  // pose images are shared between formats, so the renderer builds ten riders
+  // in total and the browser keeps the rest as cache hits.
+  const poses = {
+    duel: { red: ['duel-throw'], blue: ['duel-release'] },
+    duo: { red: ['duel-throw', 'hips'], blue: ['duel-release', 'point'] },
+    team: {
+      red: ['duel-throw', 'duo-cheer', 'fists', 'hips', 'wave'],
+      blue: ['duel-release', 'point', 'team-raise', 'cross', 'ready']
     }
+  };
+  const figure = (team, look, pose) => {
+    const shot = lockerThumbs.rider(team, look, `mode-${team}-${pose}`, pose);
+    return shot ? `<img src="${shot}" alt="" draggable="false" />` : '';
+  };
+  const art = {};
+  for (const [mode, sides] of Object.entries(poses)) {
+    const red = sides.red.map((pose) => figure('red', self, pose)).join('');
+    const blue = sides.blue.map((pose) => figure('blue', bot, pose)).join('');
+    art[mode] = `<span class="mode-fig-team red">${red}</span><span class="mode-fig-team blue">${blue}</span>`;
+  }
+  document.querySelectorAll('.mode-tile').forEach((tile) => {
+    const box = tile.querySelector('.mode-tile-figs');
+    if (!box || box.dataset.painted) return;
+    const html = art[tile.dataset.mode];
+    if (!html) return;
+    box.innerHTML = html;
+    box.dataset.painted = '1';
   });
 }
 
@@ -1668,8 +1690,8 @@ const lockerThumbs = (() => {
   // A full rider snapshot for the mode cards, the match lineup and the join
   // window. Same renderer and lights as the locker tiles, so a red and a blue
   // rider read exactly like the characters on the mountain.
-  function rider(team, look, seed = '') {
-    return riderShot(team, look, seed, 'landscape');
+  function rider(team, look, seed = '', pose = 'idle') {
+    return riderShot(team, look, seed, 'landscape', pose);
   }
 
   // The wait screen has a tall, narrow character slot. A portrait render keeps
@@ -1683,9 +1705,122 @@ const lockerThumbs = (() => {
     return riderShot(team, look, seed, 'face');
   }
 
-  function riderShot(team, look, seed = '', mode = 'landscape') {
+  // Static poses for the mode cards. The character rig is exposed, so these
+  // freeze the throw at useful keyframes or lift an arm without running a
+  // whole animation loop inside the thumbnail renderer.
+  function applyRiderPose(ch, pose) {
+    if (!pose || pose === 'idle') return;
+    if (pose === 'duel-throw') {
+      ch.setHeldBall?.(true);
+      ch.armR.shoulder.rotation.x = 2.75;
+      ch.armR.shoulder.rotation.z = 0.28;
+      ch.armR.elbow.rotation.x = 0.65;
+      ch.armL.shoulder.rotation.x = 0.9;
+      ch.armL.shoulder.rotation.z = -0.18;
+      ch.armL.elbow.rotation.x = 0.25;
+      ch.torsoGroup.rotation.y = -0.2;
+      ch.headGroup.rotation.y = 0.18;
+      return;
+    }
+    if (pose === 'duel-release') {
+      ch.armR.shoulder.rotation.x = 1.3;
+      ch.armR.shoulder.rotation.z = 0.42;
+      ch.armR.elbow.rotation.x = 1.15;
+      ch.armL.shoulder.rotation.x = 1.15;
+      ch.armL.shoulder.rotation.z = -0.34;
+      ch.armL.elbow.rotation.x = 1.05;
+      ch.torsoGroup.rotation.x = 0.1;
+      ch.torsoGroup.rotation.y = 0.08;
+      ch.headGroup.rotation.x = 0.1;
+      return;
+    }
+    if (pose === 'duo-cheer') {
+      ch.armR.shoulder.rotation.x = 2.82;
+      ch.armR.shoulder.rotation.z = 0.34;
+      ch.armR.elbow.rotation.x = 0.24;
+      ch.armL.shoulder.rotation.x = 0.30;
+      ch.armL.shoulder.rotation.z = -0.62;
+      ch.armL.elbow.rotation.x = 0.55;
+      ch.torsoGroup.rotation.z = -0.035;
+      ch.headGroup.rotation.z = 0.06;
+      return;
+    }
+    if (pose === 'point') {
+      ch.armR.shoulder.rotation.x = 1.55;
+      ch.armR.shoulder.rotation.z = 0.15;
+      ch.armR.elbow.rotation.x = 0.1;
+      ch.armL.shoulder.rotation.x = 0.2;
+      ch.armL.shoulder.rotation.z = -0.7;
+      ch.armL.elbow.rotation.x = 1.1;
+      ch.torsoGroup.rotation.y = 0.12;
+      ch.headGroup.rotation.y = 0.1;
+      return;
+    }
+    if (pose === 'hips') {
+      ch.armR.shoulder.rotation.x = 0.25;
+      ch.armR.shoulder.rotation.z = 0.85;
+      ch.armR.elbow.rotation.x = 1.15;
+      ch.armL.shoulder.rotation.x = 0.25;
+      ch.armL.shoulder.rotation.z = -0.85;
+      ch.armL.elbow.rotation.x = 1.15;
+      ch.torsoGroup.rotation.z = 0.03;
+      return;
+    }
+    if (pose === 'wave') {
+      ch.armL.shoulder.rotation.x = 2.8;
+      ch.armL.shoulder.rotation.z = -0.35;
+      ch.armL.elbow.rotation.x = 0.25;
+      ch.armR.shoulder.rotation.x = 0.1;
+      ch.armR.shoulder.rotation.z = 0.2;
+      ch.armR.elbow.rotation.x = 0.25;
+      ch.headGroup.rotation.z = -0.06;
+      return;
+    }
+    if (pose === 'cross') {
+      ch.armR.shoulder.rotation.x = 1.15;
+      ch.armR.shoulder.rotation.z = -0.35;
+      ch.armR.elbow.rotation.x = 1.55;
+      ch.armL.shoulder.rotation.x = 1.15;
+      ch.armL.shoulder.rotation.z = 0.35;
+      ch.armL.elbow.rotation.x = 1.55;
+      ch.torsoGroup.rotation.x = 0.03;
+      return;
+    }
+    if (pose === 'ready') {
+      ch.setHeldBall?.(true);
+      ch.armR.shoulder.rotation.x = 1.1;
+      ch.armR.shoulder.rotation.z = 0.5;
+      ch.armR.elbow.rotation.x = 1.55;
+      ch.armL.shoulder.rotation.x = 1.35;
+      ch.armL.shoulder.rotation.z = -0.2;
+      ch.armL.elbow.rotation.x = 0.15;
+      ch.torsoGroup.rotation.y = -0.1;
+      return;
+    }
+    if (pose === 'fists') {
+      ch.armR.shoulder.rotation.x = 1.05;
+      ch.armR.shoulder.rotation.z = 0.5;
+      ch.armR.elbow.rotation.x = 1.9;
+      ch.armL.shoulder.rotation.x = 1.05;
+      ch.armL.shoulder.rotation.z = -0.5;
+      ch.armL.elbow.rotation.x = 1.9;
+      ch.torsoGroup.rotation.x = -0.05;
+      return;
+    }
+    if (pose === 'team-raise') {
+      ch.armR.shoulder.rotation.x = 2.78;
+      ch.armR.shoulder.rotation.z = 0.48;
+      ch.armR.elbow.rotation.x = 0.28;
+      ch.armL.shoulder.rotation.x = 2.78;
+      ch.armL.shoulder.rotation.z = -0.48;
+      ch.armL.elbow.rotation.x = 0.28;
+      ch.headGroup.rotation.x = -0.12;
+    }
+  }
+
+  function riderShot(team, look, seed = '', mode = 'landscape', pose = 'idle') {
     const safeLook = { ...defaults.look, ...(look || {}) };
-    const key = `rider:${mode}:${team || 'self'}:${seed}:${safeLook.j}:${safeLook.s}:${safeLook.k}:${safeLook.h}:${safeLook.b}:${safeLook.g}:${safeLook.p}`;
+    const key = `rider:${mode}:${pose}:${team || 'self'}:${seed}:${safeLook.j}:${safeLook.s}:${safeLook.k}:${safeLook.h}:${safeLook.b}:${safeLook.g}:${safeLook.p}`;
     if (cache.has(key)) return cache.get(key);
     if (!ensure()) return '';
     let ch = null;
@@ -1693,6 +1828,7 @@ const lockerThumbs = (() => {
       ch = createCharacter(teamColorIdx(team, seed), teamLook(team, safeLook));
       ch.setHeldBall?.(false);
       ch.update(0.016, { speed: 0, grounded: true, yaw: Math.PI + 0.28 });
+      applyRiderPose(ch, pose);
       scene.add(ch.root);
       ch.root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(ch.root);
