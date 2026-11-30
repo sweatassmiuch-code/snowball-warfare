@@ -112,6 +112,13 @@ verglichen, nie gespeichert.
 - Sobald du `/stats.html` einmal mit dem Schlüssel geöffnet hast, merkt sich
 dieser Browser `sbw.noCount` und schickt gar nichts mehr.
 
+Unabhängig davon zählt der Server nichts, was sich als Automat zu erkennen gibt:
+Skripte (`curl`, `wget`, `python-requests`, `node-fetch`, `undici`, `axios`),
+Headless-Browser (`headless`, `playwright`, `puppeteer`, `selenium`, `lighthouse`)
+und Crawler. Der Freebuff-Browser und eigene Testaufrufe fallen damit raus, ohne
+dass eine Adresse nötig wäre — nützlich, weil sich die eigene IP beim WLan-Wechsel
+ändert.
+
 Lokal läuft alles ohne Konto: `npm start` schreibt die Zähler nach
 `.stats/local.json` (nicht eingecheckt), Schlüssel ist `dev`.
 
