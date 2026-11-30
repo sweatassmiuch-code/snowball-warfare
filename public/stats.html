@@ -183,8 +183,8 @@
     }
 
     if (data.configured) {
-      const store = data.store === 'redis' ? 'Upstash' : 'lokale Datei';
-      note(`Stand ${clock()} · Speicher: ${store}`);
+      const stores = { redis: 'Upstash', blob: 'Vercel Blob', file: 'lokale Datei' };
+      note(`Stand ${clock()} · Speicher: ${stores[data.store] || data.store} · dieser Browser zählt nicht mit`);
     } else {
       note('Noch kein Speicher verbunden: STATS_KEY ist gesetzt, aber UPSTASH_REDIS_REST_URL und UPSTASH_REDIS_REST_TOKEN fehlen — die Zahlen bleiben bis dahin bei 0.', true);
     }
@@ -211,6 +211,9 @@
       return;
     }
     paint(data);
+    // Wer die Seite mit dem Schlüssel öffnet, ist der Besitzer: sein Browser
+    // zählt ab jetzt nicht mehr als Besucher mit.
+    try { localStorage.setItem('sbw.noCount', '1'); } catch {}
   }
 
   $('keyForm').addEventListener('submit', (event) => {

@@ -2617,6 +2617,7 @@ function closeInfo() { ui.infoPanel?.classList.add('hidden'); }
 // ---------------------------------------------------------------------------
 const VISITOR_KEY = 'sbw.visitor';
 const VISIT_KEY = 'sbw.statsSeen';
+const NOCOUNT_KEY = 'sbw.noCount';
 let visitorId = '';
 try { visitorId = localStorage.getItem(VISITOR_KEY) || ''; } catch {}
 if (!/^[a-z0-9]{10,40}$/.test(visitorId)) {
@@ -2631,6 +2632,9 @@ if (!/^[a-z0-9]{10,40}$/.test(visitorId)) {
 }
 function track(event) {
   try {
+    // Once the stats page has been unlocked with the key, this browser stops
+    // counting: no IP, no cookie, just a flag it keeps for itself.
+    if (localStorage.getItem(NOCOUNT_KEY) === '1') return;
     const body = JSON.stringify({ e: event, id: visitorId });
     if (navigator.sendBeacon) {
       navigator.sendBeacon('/api/track', new Blob([body], { type: 'text/plain' }));

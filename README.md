@@ -103,6 +103,15 @@ Alternativ nimmt der Zähler auch Upstash Redis über dessen REST-API
 (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`); Blob hat Vorrang vor
 Datei, Redis vor Blob.
 
+Deine eigenen Besuche zählen nicht mit, auf zwei Wegen:
+
+- `STATS_SKIP_IPS` (optional) — kommagetrennte Adressen, deren Besuche
+einfach nicht gezählt werden; ein Eintrag mit `*` am Ende deckt einen ganzen
+Bereich ab (`2001:db8:1234:*`). Die Adresse wird nur mit dieser Liste
+verglichen, nie gespeichert.
+- Sobald du `/stats.html` einmal mit dem Schlüssel geöffnet hast, merkt sich
+dieser Browser `sbw.noCount` und schickt gar nichts mehr.
+
 Lokal läuft alles ohne Konto: `npm start` schreibt die Zähler nach
 `.stats/local.json` (nicht eingecheckt), Schlüssel ist `dev`.
 
