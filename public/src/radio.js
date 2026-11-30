@@ -27,6 +27,10 @@ export function createRadio({ volume = 0.28, onTrack, onState } = {}) {
   let index = 0;
   let muted = false;
   let started = false;
+  // Only true once the browser actually starts decoding/playing audio. A
+  // play() call that is still buffering, or blocked by autoplay rules, must
+  // not light up the pause glyph.
+  let audible = false;
 
   const emitTrack = () => {
     const track = RADIO_TRACKS[index];
@@ -37,7 +41,7 @@ export function createRadio({ volume = 0.28, onTrack, onState } = {}) {
       count: RADIO_TRACKS.length
     });
   };
-  const emitState = () => onState?.({ playing: !el.paused, muted });
+  const emitState = () => onState?.({ playing: audible, muted });
 
   function load(autoplay) {
     el.src = new URL(RADIO_TRACKS[index].file, import.meta.url).href;
@@ -49,8 +53,7 @@ export function createRadio({ volume = 0.28, onTrack, onState } = {}) {
   function play() {
     started = true;
     const p = el.play();
-    if (p && p.catch) p.catch(() => emitState());
-    emitState();
+    if (p && p.catch) p.catch(() => { audible = false; emitState(); });
   }
 
   function pause() {
@@ -70,9 +73,10 @@ export function createRadio({ volume = 0.28, onTrack, onState } = {}) {
 
   // A missing or unreadable file must not stall the radio: skip it.
   el.addEventListener('ended', () => step(1));
-  el.addEventListener('play', emitState);
-  el.addEventListener('pause', emitState);
+  el.addEventListener('playing', () => { audible = true; emitState(); });
+  el.addEventListener('pause', () => { audible = false; emitState(); });
   el.addEventListener('error', () => {
+    audible = false;
     if (!started) { emitState(); return; }
     setTimeout(() => step(1), 400);
   });
