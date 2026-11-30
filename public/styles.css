@@ -2858,13 +2858,22 @@ body.touch-device.portrait #rotate { display: flex; }
    stack, and a full-screen park picker over a dusk resort map.
    ========================================================================= */
 
-/* radio: bottom-left corner; in a match it lifts clear of the hint bar */
+/* radio: under the menu bar in the free top-right corner, clear of the card
+   stack, the footer and the player label; in a match it keeps the bottom-left
+   corner above the hint bar */
 #radio {
-  left: 14px; bottom: 14px;
+  left: auto; right: clamp(14px, 3vw, 40px);
+  top: calc(clamp(54px, 7.4vh, 68px) + 40px); bottom: auto;
   transform: none;
   max-width: min(430px, calc(100vw - 28px));
 }
-body:has(#hud:not(.hidden)) #radio { bottom: 58px; }
+body:has(#hud:not(.hidden)) #radio {
+  left: 14px; right: auto;
+  top: auto; bottom: 58px;
+}
+/* the options and account dropdowns open in that same corner */
+body:has(#optionsPanel:not(.hidden)) #radio,
+body:has(#accountPanel:not(.hidden)) #radio { display: none; }
 
 /* two columns: card stack left, rider right */
 .c7-layout { grid-template-columns: minmax(230px, 320px) minmax(0, 1fr); }
@@ -3032,8 +3041,8 @@ body:has(#hud:not(.hidden)) #radio { bottom: 58px; }
   .c7-mode-meta { display: flex; font-size: 7px; }
   .c7-mode-meta b { font-size: 13px; }
   .c7-foot { display: none; }
-  #radio { left: 10px; bottom: 10px; }
-  body:has(#hud:not(.hidden)) #radio { bottom: 46px; }
+  #radio { left: auto; right: 10px; top: 58px; bottom: auto; }
+  body:has(#hud:not(.hidden)) #radio { left: 10px; right: auto; top: auto; bottom: 46px; }
   body:has(#parks:not(.hidden)) #radio { display: none; }
   .parks-head { height: 48px; padding: 0 12px; gap: 10px; }
   .parks-head h2 { font-size: 20px; }
@@ -3190,7 +3199,7 @@ body.is-touch .radio-toggle {
 body.is-touch:has(#hud:not(.hidden)) #radio {
   top: calc(46px + env(safe-area-inset-top));
   bottom: auto;
-  left: 10px;
+  left: 10px; right: auto;
   max-width: calc(100vw - 20px);
 }
 body.is-touch #radio.is-collapsed { padding: 4px 7px; gap: 5px; }

@@ -5314,6 +5314,11 @@ async function runBoot(wasAutoRide) {
 
   // With ?ride=1 startRide takes over this overlay right away.
   if (!wasAutoRide) setLoading(false);
+
+  // The music is there the moment the mountain is ready. A browser that has
+  // not seen a gesture yet refuses to play, and then wakeRadio takes over on
+  // the first click or key press.
+  if (!radio.playing) radio.play();
 }
 
 runBoot(autoRide || !!joinCodeParam || hasParty).then(() => {
