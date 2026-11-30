@@ -3824,7 +3824,10 @@ body:has(#shop:not(.hidden)) #radio { display: none; }
 }
 
 /* =========================================================================
-   LOADING v2 — white editorial takeover with the black rider silhouette
+   LOADING v3 — FROST WALTZ takeover
+   Night navy, one warm moon, drifting snow and the rider lit like a paper
+   lantern: the lobby's glass, its candle-gold hairlines and the same Anton
+   display type, so the very first frame already belongs to this game.
    ========================================================================= */
 .loading {
   position: fixed; inset: 0; z-index: 200;
@@ -3833,57 +3836,126 @@ body:has(#shop:not(.hidden)) #radio { display: none; }
   overflow: hidden;
   text-align: left;
   pointer-events: all;
-  background: #f5f4f1;
-  color: #0c0f10;
+  background: radial-gradient(122% 104% at 50% 0%, #143343 0%, #0a2130 46%, #040f18 100%);
+  color: #f4fbfd;
 }
+.ld-sky {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(52% 42% at 68% 40%, rgba(255, 226, 186, 0.16), transparent 72%),
+    radial-gradient(88% 62% at 50% 112%, rgba(3, 10, 17, 0.66), transparent 70%);
+}
+.ld-flurry { z-index: 1; }
 .ld-grid {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0; z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
   grid-template-rows: minmax(0, 1fr) auto;
 }
-.ld-copy { grid-column: 1; align-self: center; padding: 0 clamp(24px, 5vw, 88px) 9vh; }
+.ld-grid::after {
+  content: ""; position: absolute; top: 14%; bottom: 16%; left: 52%;
+  width: 1px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(255, 216, 163, 0.17) 22%, rgba(255, 216, 163, 0.17) 78%, transparent);
+}
+.ld-copy {
+  grid-column: 1; align-self: center;
+  display: flex; flex-direction: column; align-items: flex-start;
+  min-width: 0;
+  padding: 0 clamp(22px, 4.4vw, 76px) 7vh;
+}
+.ld-kicker {
+  display: inline-flex; align-items: center; gap: clamp(8px, 1vw, 14px);
+  margin-bottom: clamp(12px, 2.4vh, 24px);
+  font-family: var(--body);
+  font-size: clamp(7px, 0.72vw, 9.5px); font-weight: 800;
+  letter-spacing: 0.34em; text-transform: uppercase;
+  color: rgba(255, 226, 186, 0.76);
+}
+.ld-kicker i { display: block; width: clamp(18px, 2.6vw, 34px); height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 216, 163, 0.62)); }
+.ld-kicker i:last-child { background: linear-gradient(270deg, transparent, rgba(255, 216, 163, 0.62)); }
 .ld-brand {
   font-family: var(--menu-display);
   font-style: normal; font-weight: 400;
-  font-size: clamp(62px, 10.4vw, 164px);
-  line-height: 0.78;
+  font-size: clamp(56px, 9.4vw, 148px);
+  line-height: 0.8;
   letter-spacing: 0.005em;
   text-transform: uppercase;
-  color: #0a0d0e;
-  transform: skewX(-7deg);
-  transform-origin: left center;
+  color: #ffffff;
+  text-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+}
+.ld-brand span { color: #ffd8a3; }
+.ld-tagline {
+  margin: clamp(14px, 2.4vh, 24px) 0 0;
+  font-family: var(--body);
+  font-size: clamp(8px, 0.8vw, 10.5px); font-weight: 800;
+  letter-spacing: 0.4em; text-transform: uppercase;
+  color: rgba(206, 230, 239, 0.6);
 }
 .ld-art {
   grid-column: 2; grid-row: 1 / span 2;
-  align-self: end; justify-self: center;
+  position: relative;
+  align-self: stretch; justify-self: center;
   display: flex; align-items: flex-end; justify-content: center;
-  height: min(86vh, 780px);
-  width: 100%;
-  padding: 0 clamp(8px, 2.4vw, 48px) 4vh 0;
+  width: 100%; height: 100%;
+  padding: 9vh clamp(10px, 2.4vw, 46px) 6vh;
+  pointer-events: none;
+}
+.ld-art::before {
+  content: ""; position: absolute; left: 50%; top: 41%;
+  width: min(84%, 540px); aspect-ratio: 1;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side,
+    rgba(255, 244, 224, 0.3) 0%,
+    rgba(255, 214, 160, 0.13) 44%,
+    rgba(158, 206, 244, 0.06) 64%,
+    transparent 80%);
+  filter: blur(2px);
+}
+.ld-art::after {
+  content: ""; position: absolute; left: 50%; top: 41%;
+  width: min(56%, 360px); aspect-ratio: 1;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  border: 1px solid rgba(255, 226, 186, 0.1);
+  box-shadow: inset 0 0 90px rgba(255, 214, 160, 0.08);
 }
 .ld-art img {
+  position: relative; z-index: 1;
   display: block;
-  height: 100%; width: auto; max-width: 100%;
+  height: min(76vh, 700px); width: auto; max-width: 100%;
   object-fit: contain;
-  mix-blend-mode: multiply;
-  filter: contrast(1.06);
+  filter: invert(1) contrast(1.03) brightness(1.04);
+  mix-blend-mode: screen;
+  opacity: 0.86;
+  -webkit-mask-image: linear-gradient(180deg, #000 0 76%, rgba(0, 0, 0, 0.4) 93%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0 76%, rgba(0, 0, 0, 0.4) 93%, transparent 100%);
 }
 .ld-foot {
   grid-column: 1; grid-row: 2;
-  padding: 0 clamp(24px, 5vw, 88px) clamp(40px, 8vh, 78px);
+  width: 100%; max-width: 660px;
+  padding: 0 clamp(22px, 4.4vw, 76px) clamp(34px, 7vh, 66px);
 }
 .ld-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 20px;
   margin-bottom: 10px;
   font-family: var(--body);
-  font-size: 9px; font-weight: 800; letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #6c7173;
+  font-size: clamp(7.5px, 0.72vw, 9.5px); font-weight: 800;
+  letter-spacing: 0.22em; text-transform: uppercase;
+  color: rgba(206, 230, 239, 0.58);
 }
-.ld-row b { color: #0c0f10; font-weight: 800; letter-spacing: 0.16em; font-variant-numeric: tabular-nums; }
-.ld-track { position: relative; height: 2px; overflow: hidden; background: #d8d7d2; }
-.ld-track i { display: block; width: 0; height: 100%; background: #0b0e0f; transition: width 0.35s ease; }
+.ld-row b { color: #ffd8a3; font-weight: 800; letter-spacing: 0.16em; font-variant-numeric: tabular-nums; }
+.ld-track {
+  position: relative; height: 3px; overflow: hidden;
+  border-radius: 3px;
+  background: rgba(214, 235, 244, 0.12);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.ld-track i {
+  display: block; width: 0; height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(255, 216, 163, 0.45), #ffd8a3 64%, #ffcf8f);
+  box-shadow: 0 0 16px rgba(255, 216, 163, 0.6);
+  transition: width 0.35s ease;
+}
 .loading.is-busy .ld-track i { width: 34%; animation: ldSweep 1.15s ease-in-out infinite; }
 @keyframes ldSweep {
   from { transform: translateX(-110%); }
@@ -3894,23 +3966,37 @@ body:has(#shop:not(.hidden)) #radio { display: none; }
   font-family: var(--body);
   font-size: clamp(11px, 1vw, 14px); font-weight: 500;
   letter-spacing: 0.01em;
-  color: #8a8f90;
+  color: rgba(178, 203, 214, 0.58);
 }
 .ld-dot {
   position: absolute;
-  left: clamp(24px, 5vw, 88px); bottom: clamp(14px, 2.6vh, 24px);
-  width: 11px; height: 11px; border-radius: 50%;
-  background: #c9c9c4;
+  left: clamp(22px, 4.4vw, 76px); bottom: clamp(14px, 2.6vh, 24px);
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #ffd8a3;
+  box-shadow: 0 0 14px rgba(255, 216, 163, 0.7);
+  animation: ldPulse 2.6s ease-in-out infinite;
 }
-@media (max-width: 860px), (max-height: 520px) {
-  .ld-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); }
-  .ld-copy { padding: 0 22px 7vh; }
-  .ld-brand { font-size: clamp(40px, 8.6vw, 82px); }
-  .ld-art { height: min(84vh, 460px); padding-right: 10px; padding-bottom: 3vh; }
-  .ld-foot { padding: 0 22px clamp(30px, 7vh, 44px); }
+@keyframes ldPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@media (max-width: 980px), (max-height: 540px) {
+  .ld-grid::after { display: none; }
+  .ld-copy { padding: 0 20px 5vh; }
+  .ld-kicker { margin-bottom: 10px; letter-spacing: 0.26em; }
+  .ld-brand { font-size: clamp(40px, 8.4vw, 84px); }
+  .ld-art { padding: 7vh 8px 4vh; }
+  .ld-art img { height: min(70vh, 430px); }
+  .ld-foot { padding: 0 20px clamp(24px, 5vh, 38px); }
   .ld-row { font-size: 8px; letter-spacing: 0.16em; margin-bottom: 8px; }
   .ld-tip { margin-top: 10px; font-size: 10px; }
-  .ld-dot { left: 22px; bottom: 12px; width: 9px; height: 9px; }
+  .ld-dot { left: 20px; bottom: 12px; width: 8px; height: 8px; }
+}
+@media (max-width: 620px) {
+  .ld-grid { grid-template-columns: minmax(0, 1fr); }
+  .ld-copy { grid-column: 1; align-self: start; padding-top: 15vh; }
+  .ld-art { grid-column: 1; grid-row: 1 / span 2; opacity: 0.3; padding: 6vh 8px 24vh; }
+  .ld-foot { grid-column: 1; }
 }
 
 /* HUD: say out loud that the two numbers are team kills, and that the
@@ -5895,4 +5981,104 @@ button.c7-mode-head:focus-visible { outline: 1px solid var(--gold); outline-offs
   .mv-head h2 { font-size: 30px; }
   .mv-copy b { font-size: 24px; }
   .mv-foot { font-size: 6px; }
+}
+
+/* =========================================================================
+   MAIN MENU BAR v3 — one ordered row. Brand on the left, a single tab dock
+   in the middle, wallet and account actions on the right. Both side columns
+   take equal space, so the dock stays optically centred at every width.
+   ========================================================================= */
+.c7-nav {
+  --nav-ctl: clamp(38px, 5.2vh, 44px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(8px, 1.4vw, 20px);
+}
+.c7-nav-left {
+  flex: 1 1 0; min-width: 0;
+  display: flex; align-items: center; justify-content: flex-start;
+}
+.c7-nav-right {
+  flex: 1 1 0; min-width: 0;
+  margin-left: 0;
+  justify-content: flex-end;
+  gap: clamp(6px, 0.7vw, 10px);
+}
+
+/* the dock: one glass pill holding all four destinations evenly */
+.c7-tabs {
+  flex: 0 0 auto;
+  display: flex; align-items: center;
+  gap: 2px;
+  height: var(--nav-ctl);
+  margin: 0;
+  padding: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(215, 238, 247, 0.13);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(16, 38, 50, 0.74), rgba(6, 20, 29, 0.58));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 28px rgba(2, 10, 16, 0.28);
+  backdrop-filter: blur(16px);
+}
+.c7-tab {
+  height: 100%;
+  padding: 0 clamp(9px, 1vw, 17px);
+  gap: 8px;
+  border-radius: 10px;
+  font-size: clamp(11px, 1.02vw, 14px);
+  letter-spacing: 0.07em;
+  color: rgba(219, 237, 245, 0.62);
+  transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.c7-tab .c7-ic { width: 16px; height: 16px; }
+.c7-tab:hover { color: #fff; background: rgba(255, 216, 163, 0.07); text-shadow: none; }
+.c7-tab.is-on {
+  color: #0a1b24;
+  background: linear-gradient(180deg, #fff7ea, #ffd8a3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.c7-tab.is-on .c7-ic { color: #0a1b24; filter: none; }
+.c7-tab.is-on::after { display: none; }
+.c7-tab b {
+  margin-left: 2px;
+  background: rgba(6, 21, 30, 0.78);
+  color: #ffe0ae;
+  font-size: 6.5px; letter-spacing: 0.06em;
+}
+.c7-tab.is-on b { background: #0a1b24; color: #ffe0ae; }
+
+.c7-menu-btn { height: var(--nav-ctl); }
+.c7-avatar { width: var(--nav-ctl); height: var(--nav-ctl); }
+.c7-nav-right .c7-coins { height: var(--nav-ctl); flex: 0 0 auto; gap: 7px; padding: 0 12px 0 8px; }
+.c7-nav-right .c7-coins i { flex: 0 0 auto; }
+.c7-nav-right .c7-coins b {
+  flex: 0 0 auto;
+  font-family: var(--menu-display);
+  font-size: 17px; line-height: 1; letter-spacing: 0.03em;
+}
+.c7-nav-right .c7-coins em {
+  flex: 0 0 auto;
+  font-family: var(--body);
+  font-size: 7.5px; line-height: 1; letter-spacing: 0.16em;
+}
+
+/* the brand stays anchored on laptops, where the dock and the wallet fit beside it */
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .c7-nav .c7-wordmark { display: flex; }
+}
+
+@media (max-width: 900px), (max-height: 560px) {
+  .c7-nav { --nav-ctl: 36px; gap: 8px; }
+  .c7-tabs { padding: 3px; border-radius: 12px; }
+  .c7-tab { font-size: 11.5px; padding: 0 9px; gap: 6px; }
+  .c7-tab .c7-ic { width: 14px; height: 14px; }
+  .c7-menu-btn { height: var(--nav-ctl); }
+  .c7-avatar { width: var(--nav-ctl); height: var(--nav-ctl); }
+  .c7-nav-right .c7-coins { height: var(--nav-ctl); }
+}
+@media (max-width: 720px) and (orientation: landscape) {
+  .c7-tab span { display: none; }
+  .c7-tab { padding: 0 10px; }
+  .c7-nav-right .c7-coins { display: none; }
 }
