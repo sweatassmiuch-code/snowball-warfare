@@ -1,0 +1,176 @@
+[
+ {
+  "id": "sd01",
+  "at": "2026-12-01T16:00:00",
+  "hook": "One hit. You are out.",
+  "caption": "No health bars. No second chances."
+ },
+ {
+  "id": "sd02",
+  "at": "2026-12-02T12:00:00",
+  "hook": "He charged it. He missed. He died.",
+  "caption": "Snowballs do not forgive."
+ },
+ {
+  "id": "sd03",
+  "at": "2026-12-02T16:00:00",
+  "hook": "The bots do not miss.",
+  "caption": "They do. Once. Then you are out."
+ },
+ {
+  "id": "sd04",
+  "at": "2026-12-03T12:00:00",
+  "hook": "They brought friends. All of them.",
+  "caption": "It started as a 1v1."
+ },
+ {
+  "id": "sd05",
+  "at": "2026-12-03T16:00:00",
+  "hook": "Your aim is fine. Your timing is not.",
+  "caption": "One hit ends the round."
+ },
+ {
+  "id": "sd06",
+  "at": "2026-12-04T12:00:00",
+  "hook": "1v1 me. Right now.",
+  "caption": "Free in your browser. Link in bio."
+ },
+ {
+  "id": "sd07",
+  "at": "2026-12-04T16:00:00",
+  "hook": "The whiteout is coming.",
+  "caption": "So is everyone else."
+ },
+ {
+  "id": "sd08",
+  "at": "2026-12-05T12:00:00",
+  "hook": "Watch it again.",
+  "caption": "He really did that."
+ },
+ {
+  "id": "sd09",
+  "at": "2026-12-05T16:00:00",
+  "hook": "Your friends will blame lag.",
+  "caption": "It was the snowball."
+ },
+ {
+  "id": "sd10",
+  "at": "2026-12-06T12:00:00",
+  "hook": "Dodge one. Eat the next.",
+  "caption": "The mountain is patient."
+ },
+ {
+  "id": "sd11",
+  "at": "2026-12-06T16:00:00",
+  "hook": "Last one standing wins.",
+  "caption": "Usually it is a bot."
+ },
+ {
+  "id": "sd12",
+  "at": "2026-12-07T12:00:00",
+  "hook": "Run. Do not look back.",
+  "caption": "Look back. They are faster."
+ },
+ {
+  "id": "sd13",
+  "at": "2026-12-07T16:00:00",
+  "hook": "Eight maps. One winter.",
+  "caption": "Pick your grave."
+ },
+ {
+  "id": "sd14",
+  "at": "2026-12-08T12:00:00",
+  "hook": "Snowball fights with consequences.",
+  "caption": "One hit and you are spectating."
+ },
+ {
+  "id": "sd15",
+  "at": "2026-12-08T16:00:00",
+  "hook": "He zigged. I threw anyway.",
+  "caption": "It worked. Somehow."
+ },
+ {
+  "id": "sd16",
+  "at": "2026-12-09T12:00:00",
+  "hook": "This is why you never peek.",
+  "caption": "Curiosity kills the rider."
+ },
+ {
+  "id": "sd17",
+  "at": "2026-12-09T16:00:00",
+  "hook": "Charged it. Missed it. Died.",
+  "caption": "The full Snowdown experience."
+ },
+ {
+  "id": "sd18",
+  "at": "2026-12-10T12:00:00",
+  "hook": "The horde has arrived.",
+  "caption": "Two players. Forty problems."
+ },
+ {
+  "id": "sd19",
+  "at": "2026-12-10T16:00:00",
+  "hook": "Two players. Then everyone.",
+  "caption": "The lobby filled up fast."
+ },
+ {
+  "id": "sd20",
+  "at": "2026-12-11T12:00:00",
+  "hook": "Bots flank better than your squad.",
+  "caption": "Sorry. It is true."
+ },
+ {
+  "id": "sd21",
+  "at": "2026-12-11T16:00:00",
+  "hook": "One throw. One less friend.",
+  "caption": "Then the horde showed up."
+ },
+ {
+  "id": "sd22",
+  "at": "2026-12-12T12:00:00",
+  "hook": "Nobody camps in a blizzard.",
+  "caption": "The blizzard camps you."
+ },
+ {
+  "id": "sd23",
+  "at": "2026-12-12T16:00:00",
+  "hook": "He telegraphed it. Still hit me.",
+  "caption": "I had one job."
+ },
+ {
+  "id": "sd24",
+  "at": "2026-12-13T12:00:00",
+  "hook": "30 seconds to learn. Then pain.",
+  "caption": "Free. Browser. Link in bio."
+ },
+ {
+  "id": "sd25",
+  "at": "2026-12-13T16:00:00",
+  "hook": "He peeked. He regretted it.",
+  "caption": "One hit is all it takes."
+ },
+ {
+  "id": "sd26",
+  "at": "2026-12-14T12:00:00",
+  "hook": "The mountain does not forgive.",
+  "caption": "Neither do the bots."
+ },
+ {
+  "id": "sd27",
+  "at": "2026-12-14T16:00:00",
+  "hook": "Snow in the boots. Fear in the eyes.",
+  "caption": "One hit and you are out."
+ },
+ {
+  "id": "sd28",
+  "at": "2026-12-15T12:00:00",
+  "hook": "Come get splatted.",
+  "caption": "It is free. It is brutal."
+ },
+ {
+  "id": "sd29",
+  "at": "2026-12-15T16:00:00",
+  "hook": "They ran. The horde ran faster.",
+  "caption": "Snowdown. Link in bio."
+ }
+]

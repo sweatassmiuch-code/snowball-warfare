@@ -1,0 +1,234 @@
+[
+ {
+  "id": "sd01",
+  "hook": "One hit. You are out.",
+  "caption": "No health bars. No second chances.",
+  "map": "shirakumo",
+  "music": "jingle-bells.mp3",
+  "seconds": 6
+ },
+ {
+  "id": "sd02",
+  "hook": "He charged it. He missed. He died.",
+  "caption": "Snowballs do not forgive.",
+  "map": "apex",
+  "music": "deck-the-halls.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd03",
+  "hook": "The bots do not miss.",
+  "caption": "They do. Once. Then you are out.",
+  "map": "aspen",
+  "music": "joy-to-the-world.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd04",
+  "hook": "They brought friends. All of them.",
+  "caption": "It started as a 1v1.",
+  "map": "forest",
+  "music": "sugar-plum-fairy.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd05",
+  "hook": "Your aim is fine. Your timing is not.",
+  "caption": "One hit ends the round.",
+  "map": "bigair",
+  "music": "go-tell-it-on-the-mountain.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd06",
+  "hook": "1v1 me. Right now.",
+  "caption": "Free in your browser. Link in bio.",
+  "map": "bellevue",
+  "music": "angels-we-have-heard.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd07",
+  "hook": "The whiteout is coming.",
+  "caption": "So is everyone else.",
+  "map": "yard",
+  "music": "holiday-weasel.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd08",
+  "hook": "Watch it again.",
+  "caption": "He really did that.",
+  "map": "birk",
+  "music": "silent-night.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd09",
+  "hook": "Your friends will blame lag.",
+  "caption": "It was the snowball.",
+  "map": "shirakumo",
+  "music": "jingle-bells.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd10",
+  "hook": "Dodge one. Eat the next.",
+  "caption": "The mountain is patient.",
+  "map": "apex",
+  "music": "deck-the-halls.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd11",
+  "hook": "Last one standing wins.",
+  "caption": "Usually it is a bot.",
+  "map": "aspen",
+  "music": "joy-to-the-world.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd12",
+  "hook": "Run. Do not look back.",
+  "caption": "Look back. They are faster.",
+  "map": "forest",
+  "music": "sugar-plum-fairy.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd13",
+  "hook": "Eight maps. One winter.",
+  "caption": "Pick your grave.",
+  "map": "bigair",
+  "music": "go-tell-it-on-the-mountain.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd14",
+  "hook": "Snowball fights with consequences.",
+  "caption": "One hit and you are spectating.",
+  "map": "bellevue",
+  "music": "angels-we-have-heard.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd15",
+  "hook": "He zigged. I threw anyway.",
+  "caption": "It worked. Somehow.",
+  "map": "yard",
+  "music": "holiday-weasel.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd16",
+  "hook": "This is why you never peek.",
+  "caption": "Curiosity kills the rider.",
+  "map": "birk",
+  "music": "silent-night.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd17",
+  "hook": "Charged it. Missed it. Died.",
+  "caption": "The full Snowdown experience.",
+  "map": "shirakumo",
+  "music": "jingle-bells.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd18",
+  "hook": "The horde has arrived.",
+  "caption": "Two players. Forty problems.",
+  "map": "apex",
+  "music": "deck-the-halls.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd19",
+  "hook": "Two players. Then everyone.",
+  "caption": "The lobby filled up fast.",
+  "map": "aspen",
+  "music": "joy-to-the-world.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd20",
+  "hook": "Bots flank better than your squad.",
+  "caption": "Sorry. It is true.",
+  "map": "forest",
+  "music": "sugar-plum-fairy.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd21",
+  "hook": "One throw. One less friend.",
+  "caption": "Then the horde showed up.",
+  "map": "bigair",
+  "music": "go-tell-it-on-the-mountain.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd22",
+  "hook": "Nobody camps in a blizzard.",
+  "caption": "The blizzard camps you.",
+  "map": "bellevue",
+  "music": "angels-we-have-heard.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd23",
+  "hook": "He telegraphed it. Still hit me.",
+  "caption": "I had one job.",
+  "map": "yard",
+  "music": "holiday-weasel.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd24",
+  "hook": "30 seconds to learn. Then pain.",
+  "caption": "Free. Browser. Link in bio.",
+  "map": "birk",
+  "music": "silent-night.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd25",
+  "hook": "He peeked. He regretted it.",
+  "caption": "One hit is all it takes.",
+  "map": "shirakumo",
+  "music": "jingle-bells.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd26",
+  "hook": "The mountain does not forgive.",
+  "caption": "Neither do the bots.",
+  "map": "apex",
+  "music": "deck-the-halls.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd27",
+  "hook": "Snow in the boots. Fear in the eyes.",
+  "caption": "One hit and you are out.",
+  "map": "aspen",
+  "music": "joy-to-the-world.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd28",
+  "hook": "Come get splatted.",
+  "caption": "It is free. It is brutal.",
+  "map": "forest",
+  "music": "sugar-plum-fairy.mp3",
+  "seconds": 4
+ },
+ {
+  "id": "sd29",
+  "hook": "They ran. The horde ran faster.",
+  "caption": "Snowdown. Link in bio.",
+  "map": "bigair",
+  "music": "go-tell-it-on-the-mountain.mp3",
+  "seconds": 4
+ }
+]

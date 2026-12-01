@@ -4,3 +4,6 @@ node_modules/
 *.log
 deploy/site/
 .stats/
+.tools/
+tools/shorts/frames/
+tools/shorts/videos/
